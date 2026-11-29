@@ -57,6 +57,18 @@ fn main() {
     printf("%ld", x)
 }`},
 
+    {.compileError, "Incompatible types std::File and int", `
+import "std.um"
+fn main() {
+    var f: std::File = 5
+}`},
+
+    {.compileError, "Unknown identifier std::nonexistent", `
+import "std.um"
+fn main() {
+    std::nonexistent()
+}`},
+
     {.compileError, "Duplicate identifier a", `
 fn main() {
     a := 1

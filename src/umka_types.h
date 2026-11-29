@@ -179,6 +179,8 @@ typedef struct
     const Type *first;
     PredeclaredTypes predecl;
     bool forwardTypesEnabled;
+    const Modules *modules;
+    const Blocks *blocks;
     Storage *storage;
     Error *error;
 } Types;
@@ -194,7 +196,7 @@ typedef enum
 } FormatStringTypeSize;
 
 
-void typeInit(Types *types, const Blocks *blocks, Storage *storage, Error *error);
+void typeInit(Types *types, const Modules *modules, const Blocks *blocks, Storage *storage, Error *error);
 
 Type *typeAdd       (Types *types, const Blocks *blocks, TypeKind kind);
 void typeDeepCopy   (Storage *storage, Type *dest, const Type *src);
@@ -430,7 +432,7 @@ int typeParamOffset     (const Types *types, const Signature *sig, int index);
 const StackFrameLayout *typeMakeStackFrameLayout(const Types *types, const Signature *sig, int64_t localVarSlots);
 
 const char *typeKindSpelling(TypeKind kind);
-const char *typeSpelling    (const Type *type, char *buf);
+const char *typeSpelling    (const Types *types, const Type *type, char *buf);
 
 bool typeFormatStringValid(const char *format, int *formatLen, int *typeLetterPos, TypeKind *typeKind, FormatStringTypeSize *size);
 

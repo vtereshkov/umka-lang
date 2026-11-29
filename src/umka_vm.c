@@ -1813,7 +1813,7 @@ static int doFillReprBuf(const Slot *slot, const Type *type, char *buf, int maxL
                 if (pretty)
                 {
                     char selfTypeBuf[DEFAULT_STR_LEN + 1];
-                    len += snprintf(nonnull(buf, len), sizeLeft(buf, maxLen, len), "%s", typeSpelling(interface->selfType->base, selfTypeBuf));
+                    len += snprintf(nonnull(buf, len), sizeLeft(buf, maxLen, len), "%s", typeSpelling(NULL, interface->selfType->base, selfTypeBuf));
                     len += doPrintIndented(nonnull(buf, len), sizeLeft(buf, maxLen, len), depth, pretty, '(');
                 }
 
@@ -1922,7 +1922,7 @@ static FORCE_INLINE void doBuiltinPrintf(Fiber *fiber, HeapPages *pages, bool is
     if (UNLIKELY(!typeCompatiblePrintf(expectedTypeKind, type->kind, true)))
     {
         char typeBuf[DEFAULT_STR_LEN + 1];
-        error->runtimeHandler(error->context, ERR_RUNTIME, "Incompatible types %s and %s in printf", typeKindSpelling(expectedTypeKind), typeSpelling(type, typeBuf));
+        error->runtimeHandler(error->context, ERR_RUNTIME, "Incompatible types %s and %s in printf", typeKindSpelling(expectedTypeKind), typeSpelling(NULL, type, typeBuf));
     }
 
     // Check overflow
@@ -3976,7 +3976,7 @@ int vmAsm(int ip, const Instruction *code, const DebugInfo *debugPerInstr, const
     if (instr->type)
     {
         char typeBuf[DEFAULT_STR_LEN + 1];
-        chars += snprintf(nonnull(buf, chars), sizeLeft(buf, size, chars), " %s", typeSpelling(instr->type, typeBuf));
+        chars += snprintf(nonnull(buf, chars), sizeLeft(buf, size, chars), " %s", typeSpelling(NULL, instr->type, typeBuf));
     }
 
     if (instr->typeKind != TYPE_NONE && (!instr->type || instr->opcode == OP_ASSERT_RANGE || instr->opcode == OP_GET_MAP))

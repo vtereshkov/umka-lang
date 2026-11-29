@@ -302,6 +302,20 @@ int moduleFindImported(const Modules *modules, const Blocks *blocks, const char 
 }
 
 
+char *moduleQualifiedName(const Modules *modules, const Blocks *blocks, int module, const char *name, char *buf, int size)
+{
+    int len = 0;
+    if (module != 0 && module != blocks->module)
+    {
+        const char *alias = modules->module[blocks->module]->importAlias[module];
+        len = snprintf(buf, size, "%s::", alias ? alias : modules->module[module]->name);
+    }
+
+    snprintf(buf + len, sizeLeft(buf, size, len), "%s", name);
+    return buf;
+}
+
+
 int moduleAdd(Modules *modules, const char *path)
 {
     if (modules->numModules >= MAX_MODULES)

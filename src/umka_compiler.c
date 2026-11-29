@@ -215,7 +215,7 @@ void compilerInit(Umka *umka, const char *fileName, const char *sourceString, in
     moduleInit   (&umka->modules, &umka->storage, implLibsEnabled, &umka->error);
     blocksInit   (&umka->blocks, &umka->error);
     externalInit (&umka->externals, &umka->storage);
-    typeInit     (&umka->types, &umka->blocks, &umka->storage, &umka->error);
+    typeInit     (&umka->types, &umka->modules, &umka->blocks, &umka->storage, &umka->error);
     identInit    (&umka->idents, &umka->storage, &umka->debug, &umka->error);
     constInit    (&umka->consts, &umka->error);
     genInit      (&umka->gen, &umka->storage, &umka->debug, &umka->error);

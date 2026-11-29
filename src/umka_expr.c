@@ -260,7 +260,7 @@ static void doDynArrayToDynArrayConv(Umka *umka, const Type *dest, const Type **
     if (!typeEquivalent(dest->base, castType))
     {
         char srcBuf[DEFAULT_STR_LEN + 1], destBuf[DEFAULT_STR_LEN + 1];
-        umka->error.handler(umka->error.context, "Cannot cast %s to %s", typeSpelling((*src)->base, srcBuf), typeSpelling(dest->base, destBuf));
+        umka->error.handler(umka->error.context, "Cannot cast %s to %s", typeSpelling(&umka->types, (*src)->base, srcBuf), typeSpelling(&umka->types, dest->base, destBuf));
     }
 
     doPushVarPtr(umka, destArray);
@@ -324,13 +324,13 @@ static void doPtrToInterfaceConv(Umka *umka, const Type *dest, const Type **src,
                 if (!srcMethod)
                 {
                     char srcBuf[DEFAULT_STR_LEN + 1], destBuf[DEFAULT_STR_LEN + 1];
-                    umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s is not implemented", typeSpelling(*src, srcBuf), typeSpelling(dest, destBuf), name);
+                    umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s is not implemented", typeSpelling(&umka->types, *src, srcBuf), typeSpelling(&umka->types, dest, destBuf), name);
                 }
 
                 if (!typeCompatible(dest->field[i]->type, srcMethod->type))
                 {
                     char srcBuf[DEFAULT_STR_LEN + 1], destBuf[DEFAULT_STR_LEN + 1];
-                    umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s has incompatible signature", typeSpelling(*src, srcBuf), typeSpelling(dest, destBuf), name);
+                    umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s has incompatible signature", typeSpelling(&umka->types, *src, srcBuf), typeSpelling(&umka->types, dest, destBuf), name);
                 }
 
                 genPushIntConst(&umka->gen, srcMethod->offset);                 // Push src value
@@ -377,13 +377,13 @@ static void doInterfaceToInterfaceConv(Umka *umka, const Type *dest, const Type 
         if (!srcMethod)
         {
             char srcBuf[DEFAULT_STR_LEN + 1], destBuf[DEFAULT_STR_LEN + 1];
-            umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s is not implemented", typeSpelling(*src, srcBuf), typeSpelling(dest, destBuf), name);
+            umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s is not implemented", typeSpelling(&umka->types, *src, srcBuf), typeSpelling(&umka->types, dest, destBuf), name);
         }
 
         if (!typeCompatible(dest->field[i]->type, srcMethod->type))
         {
             char srcBuf[DEFAULT_STR_LEN + 1], destBuf[DEFAULT_STR_LEN + 1];
-            umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s has incompatible signature", typeSpelling(*src, srcBuf), typeSpelling(dest, destBuf), name);
+            umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s has incompatible signature", typeSpelling(&umka->types, *src, srcBuf), typeSpelling(&umka->types, dest, destBuf), name);
         }
 
         genDup(&umka->gen);                                                 // Duplicate src pointer
@@ -1619,7 +1619,7 @@ static void parseActualParamsAndCall(Umka *umka, const Type **type)
             if (numPreHiddenParams + numExplicitParams + numPostHiddenParams > (*type)->sig->numParams - 1)
             {
                 char fnTypeBuf[DEFAULT_STR_LEN + 1];
-                umka->error.handler(umka->error.context, "Too many actual parameters to %s", typeSpelling(*type, fnTypeBuf));
+                umka->error.handler(umka->error.context, "Too many actual parameters to %s", typeSpelling(&umka->types, *type, fnTypeBuf));
             }
 
             const Type *formalParamType = (*type)->sig->param[i]->type;
@@ -1664,7 +1664,7 @@ static void parseActualParamsAndCall(Umka *umka, const Type **type)
     if (numPreHiddenParams + numExplicitParams + numPostHiddenParams < (*type)->sig->numParams - numDefaultOrVariadicFormalParams)
     {
         char fnTypeBuf[DEFAULT_STR_LEN + 1];
-        umka->error.handler(umka->error.context, "Too few actual parameters to %s", typeSpelling(*type, fnTypeBuf));
+        umka->error.handler(umka->error.context, "Too few actual parameters to %s", typeSpelling(&umka->types, *type, fnTypeBuf));
     }
 
     // Push default or variadic parameters, if not specified explicitly
@@ -1738,7 +1738,10 @@ static void parsePrimary(Umka *umka, const Ident *ident, const Type **type, Cons
         case IDENT_VAR:
         {
             if (constant)
-                umka->error.handler(umka->error.context, "Constant expected but variable %s found", ident->name);
+            {
+                char nameBuf[DEFAULT_STR_LEN + 1];
+                umka->error.handler(umka->error.context, "Constant expected but variable %s found", moduleQualifiedName(&umka->modules, &umka->blocks, ident->module, ident->name, nameBuf, DEFAULT_STR_LEN + 1));
+            }
 
             doPushVarPtr(umka, ident);
 
@@ -1782,7 +1785,7 @@ static void parseTypeCast(Umka *umka, const Type **type, Const *constant)
     if (!typeEquivalent(*type, castType))
     {
         char srcBuf[DEFAULT_STR_LEN + 1], destBuf[DEFAULT_STR_LEN + 1];
-        umka->error.handler(umka->error.context, "Cannot cast %s to %s", typeSpelling(originalType, srcBuf), typeSpelling(*type, destBuf));
+        umka->error.handler(umka->error.context, "Cannot cast %s to %s", typeSpelling(&umka->types, originalType, srcBuf), typeSpelling(&umka->types, *type, destBuf));
     }
 
     lexEat(&umka->lex, TOK_RPAR);
@@ -2225,7 +2228,7 @@ static void parseEnumConst(Umka *umka, const Type **type, Const *constant)
     if (!typeEnum(*type))
     {
         char typeBuf[DEFAULT_STR_LEN + 1];
-        umka->error.handler(umka->error.context, "Type %s is not an enumeration", typeSpelling(*type, typeBuf));
+        umka->error.handler(umka->error.context, "Type %s is not an enumeration", typeSpelling(&umka->types, *type, typeBuf));
     }
 
     lexEat(&umka->lex, TOK_PERIOD);
@@ -2438,7 +2441,7 @@ static void parseFieldSelector(Umka *umka, const Type **type, bool *isVar, bool 
         if ((*type)->kind != TYPE_STRUCT && (*type)->kind != TYPE_INTERFACE)
         {
             char typeBuf[DEFAULT_STR_LEN + 1];
-            umka->error.handler(umka->error.context, "Method %s is not defined for %s", umka->lex.tok.name, typeSpelling(*type, typeBuf));
+            umka->error.handler(umka->error.context, "Method %s is not defined for %s", umka->lex.tok.name, typeSpelling(&umka->types, *type, typeBuf));
         }
 
         if (!field)

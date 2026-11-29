@@ -83,7 +83,10 @@ const Ident *identAssertFind(const Idents *idents, const Modules *modules, const
 {
     const Ident *res = identFind(idents, modules, blocks, module, name, rcvType, true);
     if (!res)
-        idents->error->handler(idents->error->context, "Unknown identifier %s", name);
+    {
+        char nameBuf[DEFAULT_STR_LEN + 1];
+        idents->error->handler(idents->error->context, "Unknown identifier %s", moduleQualifiedName(modules, blocks, module, name, nameBuf, DEFAULT_STR_LEN + 1));
+    }
     return res;
 }
 
@@ -376,7 +379,7 @@ Ident *identAllocParam(Idents *idents, const Types *types, const Modules *module
 const char *identMethodNameWithRcv(const Idents *idents, const Ident *method)
 {
     char typeBuf[DEFAULT_STR_LEN + 1];
-    typeSpelling(method->type->sig->param[0]->type, typeBuf);
+    typeSpelling(NULL, method->type->sig->param[0]->type, typeBuf);
 
     char *buf = storageAdd(idents->storage, 2 * DEFAULT_STR_LEN + 2 + 1);
     snprintf(buf, 2 * DEFAULT_STR_LEN + 2 + 1, "(%s)%s", typeBuf, method->name);

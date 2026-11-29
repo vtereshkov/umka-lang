@@ -859,7 +859,7 @@ static void parseForInHeader(Umka *umka, ForPostStmt *postStmt)
     if (collectionType->kind != TYPE_ARRAY && collectionType->kind != TYPE_DYNARRAY && collectionType->kind != TYPE_MAP && collectionType->kind != TYPE_STR)
     {
         char typeBuf[DEFAULT_STR_LEN + 1];
-        umka->error.handler(umka->error.context, "Expression of type %s is not iterable", typeSpelling(collectionType, typeBuf));
+        umka->error.handler(umka->error.context, "Expression of type %s is not iterable", typeSpelling(&umka->types, collectionType, typeBuf));
     }
 
     if (collectionType->kind == TYPE_STR && iterateByPtr)

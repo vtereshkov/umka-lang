@@ -206,6 +206,7 @@ void  moduleFree                (Modules *modules);
 void  moduleNameFromPath        (const Modules *modules, const char *path, char *folder, char *name, int size);
 int   moduleFind                (const Modules *modules, const char *path);
 int   moduleFindImported        (const Modules *modules, const Blocks *blocks, const char *alias);
+char *moduleQualifiedName       (const Modules *modules, const Blocks *blocks, int module, const char *name, char *buf, int size);
 int   moduleAdd                 (Modules *modules, const char *path);
 const ModuleSource *moduleFindSource(const Modules *modules, const char *path);
 void  moduleAddSource           (Modules *modules, const char *path, const char *source, bool trusted);

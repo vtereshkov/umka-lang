@@ -109,10 +109,12 @@ static void typeInitPredeclared(Types *types, const Blocks *blocks)
 }
 
 
-void typeInit(Types *types, const Blocks *blocks, Storage *storage, Error *error)
+void typeInit(Types *types, const Modules *modules, const Blocks *blocks, Storage *storage, Error *error)
 {
     types->first = NULL;
     types->forwardTypesEnabled = false;
+    types->modules = modules;
+    types->blocks = blocks;
     types->storage = storage;
     types->error = error;
 
@@ -240,7 +242,7 @@ int typeSize(const Types *types, const Type *type)
     if (type->size < 0)
     {
         char buf[DEFAULT_STR_LEN + 1];
-        types->error->handler(types->error->context, "Illegal type %s", typeSpelling(type, buf));
+        types->error->handler(types->error->context, "Illegal type %s", typeSpelling(types, type, buf));
     }
     return type->size;
 }
@@ -293,7 +295,7 @@ int typeAlignment(const Types *types, const Type *type)
     if (type->alignment <= 0)
     {
         char buf[DEFAULT_STR_LEN + 1];
-        types->error->handler(types->error->context, "Illegal type %s", typeSpelling(type, buf));
+        types->error->handler(types->error->context, "Illegal type %s", typeSpelling(types, type, buf));
     }
     return type->alignment;
 }
@@ -528,7 +530,7 @@ void typeAssertCompatible(const Types *types, const Type *left, const Type *righ
     if (!typeCompatible(left, right))
     {
         char leftBuf[DEFAULT_STR_LEN + 1], rightBuf[DEFAULT_STR_LEN + 1];
-        types->error->handler(types->error->context, "Incompatible types %s and %s", typeSpelling(left, leftBuf), typeSpelling(right, rightBuf));
+        types->error->handler(types->error->context, "Incompatible types %s and %s", typeSpelling(types, left, leftBuf), typeSpelling(types, right, rightBuf));
     }
 }
 
@@ -538,7 +540,7 @@ void typeAssertCompatibleParam(const Types *types, const Type *left, const Type 
     if (!typeCompatible(left, right))
     {
         char rightBuf[DEFAULT_STR_LEN + 1], fnTypeBuf[DEFAULT_STR_LEN + 1];
-        types->error->handler(types->error->context, "Incompatible type %s for parameter %d to %s", typeSpelling(right, rightBuf), paramIndex, typeSpelling(fnType, fnTypeBuf));
+        types->error->handler(types->error->context, "Incompatible type %s for parameter %d to %s", typeSpelling(types, right, rightBuf), paramIndex, typeSpelling(types, fnType, fnTypeBuf));
     }
 }
 
@@ -548,7 +550,7 @@ void typeAssertCompatibleBuiltin(const Types *types, const Type *type, BuiltinFu
     if (!compatible)
     {
         char typeBuf[DEFAULT_STR_LEN + 1];
-        types->error->handler(types->error->context, "Incompatible type %s in %s", typeSpelling(type, typeBuf), vmBuiltinSpelling(builtin));
+        types->error->handler(types->error->context, "Incompatible type %s in %s", typeSpelling(types, type, typeBuf), vmBuiltinSpelling(builtin));
     }
 }
 
@@ -570,9 +572,9 @@ void typeAssertCompatibleIOBuiltin(const Types *types, TypeKind expectedTypeKind
     {
         char typeBuf[DEFAULT_STR_LEN + 1];
         if (expectedTypeKind == TYPE_NONE)
-            types->error->handler(types->error->context, "Incompatible type %s in %s", typeSpelling(type, typeBuf), vmBuiltinSpelling(builtin));
+            types->error->handler(types->error->context, "Incompatible type %s in %s", typeSpelling(types, type, typeBuf), vmBuiltinSpelling(builtin));
         else
-            types->error->handler(types->error->context, "Incompatible types %s and %s in %s", typeKindSpelling(expectedTypeKind), typeSpelling(type, typeBuf), vmBuiltinSpelling(builtin));
+            types->error->handler(types->error->context, "Incompatible types %s and %s in %s", typeKindSpelling(expectedTypeKind), typeSpelling(types, type, typeBuf), vmBuiltinSpelling(builtin));
     }        
 }
 
@@ -623,7 +625,7 @@ void typeAssertValidOperator(const Types *types, const Type *type, TokenKind op)
     if (!typeValidOperator(type, op))
     {
         char buf[DEFAULT_STR_LEN + 1];
-        types->error->handler(types->error->context, "Operator %s is not applicable to %s", lexSpelling(op), typeSpelling(type, buf));
+        types->error->handler(types->error->context, "Operator %s is not applicable to %s", lexSpelling(op), typeSpelling(types, type, buf));
     }
 }
 
@@ -881,10 +883,15 @@ const char *typeKindSpelling(TypeKind kind)
 }
 
 
-static char *typeSpellingRecursive(const Type *type, char *buf, int size, int depth)
+static char *typeSpellingRecursive(const Types *types, const Type *type, char *buf, int size, int depth)
 {
     if (type->block == 0 && type->typeIdent)
-        snprintf(buf, size, "%s", type->typeIdent->name);
+    {
+        if (types)
+            moduleQualifiedName(types->modules, types->blocks, type->typeIdent->module, type->typeIdent->name, buf, size);
+        else
+            snprintf(buf, size, "%s", type->typeIdent->name);
+    }
     else
     {
         int len = 0;
@@ -900,7 +907,7 @@ static char *typeSpellingRecursive(const Type *type, char *buf, int size, int de
         else if (type->kind == TYPE_MAP)
         {
             char keyBuf[DEFAULT_STR_LEN + 1];
-            len += snprintf(buf + len, sizeLeft(buf, size, len), "map[%s]", typeSpellingRecursive(typeMapKey(type), keyBuf, DEFAULT_STR_LEN + 1, depth - 1));
+            len += snprintf(buf + len, sizeLeft(buf, size, len), "map[%s]", typeSpellingRecursive(types, typeMapKey(type), keyBuf, DEFAULT_STR_LEN + 1, depth - 1));
         }
         else if (typeExprListStruct(type))
         {
@@ -908,7 +915,7 @@ static char *typeSpellingRecursive(const Type *type, char *buf, int size, int de
             for (int i = 0; i < type->numItems; i++)
             {
                 char fieldBuf[DEFAULT_STR_LEN + 1];
-                len += snprintf(buf + len, sizeLeft(buf, size, len), "%s ", typeSpellingRecursive(type->field[i]->type, fieldBuf, DEFAULT_STR_LEN + 1, depth - 1));
+                len += snprintf(buf + len, sizeLeft(buf, size, len), "%s ", typeSpellingRecursive(types, type->field[i]->type, fieldBuf, DEFAULT_STR_LEN + 1, depth - 1));
             }
             len += snprintf(buf + len, sizeLeft(buf, size, len), "}");
         }
@@ -923,7 +930,7 @@ static char *typeSpellingRecursive(const Type *type, char *buf, int size, int de
             if (type->sig->isMethod)
             {
                 char paramBuf[DEFAULT_STR_LEN + 1];
-                len += snprintf(buf + len, sizeLeft(buf, size, len), "%s) (", typeSpellingRecursive(type->sig->param[0]->type, paramBuf, DEFAULT_STR_LEN + 1, depth - 1));
+                len += snprintf(buf + len, sizeLeft(buf, size, len), "%s) (", typeSpellingRecursive(types, type->sig->param[0]->type, paramBuf, DEFAULT_STR_LEN + 1, depth - 1));
             }
 
             const int numPreHiddenParams = 1;                                                 // #self or #upvalues
@@ -935,7 +942,7 @@ static char *typeSpellingRecursive(const Type *type, char *buf, int size, int de
                     len += snprintf(buf + len, sizeLeft(buf, size, len), ", ");
 
                 char paramBuf[DEFAULT_STR_LEN + 1];
-                len += snprintf(buf + len, sizeLeft(buf, size, len), "%s", typeSpellingRecursive(type->sig->param[i]->type, paramBuf, DEFAULT_STR_LEN + 1, depth - 1));
+                len += snprintf(buf + len, sizeLeft(buf, size, len), "%s", typeSpellingRecursive(types, type->sig->param[i]->type, paramBuf, DEFAULT_STR_LEN + 1, depth - 1));
             }
 
             len += snprintf(buf + len, sizeLeft(buf, size, len), ")");
@@ -943,7 +950,7 @@ static char *typeSpellingRecursive(const Type *type, char *buf, int size, int de
             if (type->sig->resultType->kind != TYPE_VOID)
             {
                 char resultBuf[DEFAULT_STR_LEN + 1];
-                len += snprintf(buf + len, sizeLeft(buf, size, len), ": %s", typeSpellingRecursive(type->sig->resultType, resultBuf, DEFAULT_STR_LEN + 1, depth - 1));
+                len += snprintf(buf + len, sizeLeft(buf, size, len), ": %s", typeSpellingRecursive(types, type->sig->resultType, resultBuf, DEFAULT_STR_LEN + 1, depth - 1));
             }
 
             if (isClosure)
@@ -960,7 +967,7 @@ static char *typeSpellingRecursive(const Type *type, char *buf, int size, int de
 
             char itemBuf[DEFAULT_STR_LEN + 1];
             if (depth > 0)
-                strncat(buf, typeSpellingRecursive(itemType, itemBuf, DEFAULT_STR_LEN + 1, depth - 1), sizeLeft(buf, size, len + 1));
+                strncat(buf, typeSpellingRecursive(types, itemType, itemBuf, DEFAULT_STR_LEN + 1, depth - 1), sizeLeft(buf, size, len + 1));
             else
                 strncat(buf, "...", sizeLeft(buf, size, len + 1));
         }
@@ -969,10 +976,11 @@ static char *typeSpellingRecursive(const Type *type, char *buf, int size, int de
 }
 
 
-const char *typeSpelling(const Type *type, char *buf)
+// The type names declared in other modules are qualified with the module names, unless types is NULL
+const char *typeSpelling(const Types *types, const Type *type, char *buf)
 {
     enum {MAX_TYPE_SPELLING_DEPTH = 10};
-    return typeSpellingRecursive(type, buf, DEFAULT_STR_LEN + 1, MAX_TYPE_SPELLING_DEPTH);
+    return typeSpellingRecursive(types, type, buf, DEFAULT_STR_LEN + 1, MAX_TYPE_SPELLING_DEPTH);
 }
 
 
