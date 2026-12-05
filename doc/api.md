@@ -11,6 +11,21 @@ typedef struct tagUmka Umka;
 ```
 Umka interpreter instance handle.
 
+```
+typedef bool (*UmkaPathCallback)(Umka *umka, const char *path, char *patchedPath, int size, bool toSystem);
+```
+File path patching callback that can be set by `umkaInit`. Patches file paths passed to and from the C standard library, e.g., when loading the program, its imported modules and UMIs, opening or removing files with `std::fopen` or `std::remove`, or getting the current folder.
+
+Parameters:
+
+* `umka`: Interpreter instance handle. The callback can be called from `umkaInit`, before the instance is fully initialized
+* `path`: Path to patch. If `toSystem` is `true`, it is an absolute Umka path, with `.` and `..` resolved
+* `patchedPath`: Buffer for the patched path
+* `size`: `patchedPath` buffer size, in bytes, including the terminating null
+* `toSystem`: If `true`, `path` is an Umka path that should be patched into a system path. If `false`, `path` is a system path that should be patched into an Umka path
+
+Returned value: `true` if `patchedPath` has been successfully filled in. `false` denies access to the path. In particular, `false` should be returned if the patched path does not fit into `patchedPath`.
+
 ### Functions
 
 ```
@@ -22,7 +37,7 @@ Returned value: Interpreter instance handle.
 
 ```
 UMKA_API bool umkaInit(Umka *umka, const char *fileName, const char *sourceString, 
-                       int stackSize, void *reserved, 
+                       int stackSize, UmkaPathCallback pathCallback, 
                        int argc, char **argv, 
                        bool fileSystemEnabled, bool implLibsEnabled,
                        UmkaWarningCallback warningCallback);
@@ -35,6 +50,7 @@ Parameters:
 * `fileName`: Umka source file name
 * `sourceString`: Optional string buffer that contains the program source. If not `NULL`, the program source is read from this string rather than from a file. Even in this case, some fake `fileName` should be specified
 * `stackSize`: Umka stack size, in slots
+* `pathCallback`: File path patching callback. If `NULL`, file paths are not patched
 * `argc`/`argv`: C/C++ command-line parameter data
 * `fileSystemEnabled`: Allows the Umka program to access the file system
 * `implLibsEnabled`: Allows the Umka program to use UMIs

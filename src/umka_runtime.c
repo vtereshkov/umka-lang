@@ -6,6 +6,7 @@
 
 #include "umka_common.h"
 #include "umka_types.h"
+#include "umka_compiler.h"
 #include "umka_runtime.h"
 
 
@@ -111,7 +112,10 @@ void rtlfopen(UmkaStackSlot *params, UmkaStackSlot *result)
 
     Umka *umka = umkaGetInstance(result);
 
-    FILE *stream = fopen(name, mode);   
+    char sysName[DEFAULT_STR_LEN + 1];
+    name = modulePatchPath(&umka->modules, name, sysName, DEFAULT_STR_LEN + 1, true);
+
+    FILE *stream = name ? fopen(name, mode) : NULL;
     File *file = stream ? umkaAllocData(umka, sizeof(File), rtlOnFreeFile) : NULL;
     if (file)
         file->stream = stream;
@@ -234,7 +238,12 @@ void rtlftellSandbox(UmkaStackSlot *params, UmkaStackSlot *result)
 void rtlremove(UmkaStackSlot *params, UmkaStackSlot *result)
 {
     const char *name = umkaGetParam(params, 0)->ptrVal;
-    umkaGetResult(params, result)->intVal = remove(name);
+    Umka *umka = umkaGetInstance(result);
+
+    char sysName[DEFAULT_STR_LEN + 1];
+    name = modulePatchPath(&umka->modules, name, sysName, DEFAULT_STR_LEN + 1, true);
+
+    umkaGetResult(params, result)->intVal = name ? remove(name) : -1;
 }
 
 

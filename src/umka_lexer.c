@@ -105,7 +105,7 @@ enum
 };
 
 
-void lexInit(Lexer *lex, Storage *storage, DebugInfo *debug, const char *fileName, const char *sourceString, bool trusted, Error *error)
+void lexInit(Lexer *lex, Storage *storage, DebugInfo *debug, const Modules *modules, const char *fileName, const char *sourceString, bool trusted, Error *error)
 {
     // Initialize lexer
     errno = 0;
@@ -130,7 +130,10 @@ void lexInit(Lexer *lex, Storage *storage, DebugInfo *debug, const char *fileNam
     else
     {
         // Read source from a file
-        FILE *file = fopen(fileName, "rb");
+        char sysFileName[DEFAULT_STR_LEN + 1];
+        const char *patchedFileName = modulePatchPath(modules, fileName, sysFileName, DEFAULT_STR_LEN + 1, true);
+
+        FILE *file = patchedFileName ? fopen(patchedFileName, "rb") : NULL;
         if (!file)
             lex->error->handler(lex->error->context, "Cannot open file %s", fileName);
 
