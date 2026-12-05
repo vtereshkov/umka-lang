@@ -68,7 +68,7 @@ UMKA_API Umka *umkaAlloc(void)
 }
 
 
-UMKA_API bool umkaInit(Umka *umka, const char *fileName, const char *sourceString, int stackSize, void *reserved, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled, UmkaWarningCallback warningCallback)
+UMKA_API bool umkaInit(Umka *umka, const char *fileName, const char *sourceString, int stackSize, UmkaPathCallback pathCallback, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled, UmkaWarningCallback warningCallback)
 {
     memset(umka, 0, sizeof(Umka));
 
@@ -81,7 +81,7 @@ UMKA_API bool umkaInit(Umka *umka, const char *fileName, const char *sourceStrin
 
     if (setjmp(umka->error.jumper) == 0)
     {
-        compilerInit(umka, fileName, sourceString, stackSize, argc, argv, fileSystemEnabled, implLibsEnabled);
+        compilerInit(umka, fileName, sourceString, stackSize, pathCallback, argc, argv, fileSystemEnabled, implLibsEnabled);
         return true;
     }
     return false;

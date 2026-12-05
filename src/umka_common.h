@@ -130,6 +130,7 @@ typedef struct
     int numModules, numModuleSources;
     char curFolder[DEFAULT_STR_LEN + 1];
     bool implLibsEnabled;
+    UmkaPathCallback pathCallback;
     Storage *storage;
     Error *error;
 } Modules;
@@ -201,7 +202,7 @@ char *storageAddStr             (Storage *storage, int64_t len);
 void storageRemove              (Storage *storage, void *data);
 void *storageRealloc            (Storage *storage, void *data, int64_t size);
 
-void  moduleInit                (Modules *modules, Storage *storage, bool implLibsEnabled, Error *error);
+void  moduleInit                (Modules *modules, Storage *storage, bool implLibsEnabled, UmkaPathCallback pathCallback, Error *error);
 void  moduleFree                (Modules *modules);
 void  moduleNameFromPath        (const Modules *modules, const char *path, char *folder, char *name, int size);
 int   moduleFind                (const Modules *modules, const char *path);
@@ -213,6 +214,7 @@ void  moduleAddSource           (Modules *modules, const char *path, const char 
 void *moduleGetImplLibFunc      (const Module  *module,  const char *name);
 bool  moduleRegularizePath      (const Modules *modules, const char *path, const char *curFolder, char *regularizedPath, int size);
 void  moduleAssertRegularizePath(const Modules *modules, const char *path, const char *curFolder, char *regularizedPath, int size);
+const char *modulePatchPath     (const Modules *modules, const char *path, char *patchedPath, int size, bool toSystem);
 
 void blocksInit   (Blocks *blocks, Error *error);
 void blocksEnterFn(Blocks *blocks, const struct tagIdent *fn);

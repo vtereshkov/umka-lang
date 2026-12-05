@@ -151,9 +151,14 @@ static const char *moduleImplLibSuffix()
 }
 
 
-static void *moduleLoadImplLib(const char *path)
+static void *moduleLoadImplLib(const Modules *modules, const char *path)
 {
 #ifdef UMKA_EXT_LIBS
+    char sysPath[DEFAULT_STR_LEN + 1];
+    path = modulePatchPath(modules, path, sysPath, DEFAULT_STR_LEN + 1, true);
+    if (!path)
+        return NULL;
+
     #ifdef _WIN32
         return LoadLibrary(path);
     #else
@@ -191,15 +196,21 @@ static void *moduleLoadImplLibFunc(void *lib, const char *name)
 }
 
 
-static char *moduleCurFolder(char *buf, int size)
+static char *moduleCurFolder(const Modules *modules, char *buf, int size)
 {
+    char sysBuf[DEFAULT_STR_LEN + 1];
+    char *sysFolder = modules->pathCallback ? sysBuf : buf;
+
 #ifdef _WIN32
-    if (GetCurrentDirectory(size, buf) == 0)
+    if (GetCurrentDirectory(size, sysFolder) == 0)
         return NULL;
 #else
-    if (!getcwd(buf, size))
+    if (!getcwd(sysFolder, size))
         return NULL;
 #endif
+
+    if (!modulePatchPath(modules, sysFolder, buf, size, false))
+        return NULL;
 
     int len = strlen(buf);
 
@@ -224,14 +235,14 @@ static bool modulePathIsAbsolute(const char *path)
         path++;
 
 #ifdef _WIN32
-    return isalpha(path[0]) && path[1] == ':';
+    return path[0] == '/' || (isalpha(path[0]) && path[1] == ':');
 #else
     return path[0] == '/';
 #endif
 }
 
 
-void moduleInit(Modules *modules, Storage *storage, bool implLibsEnabled, Error *error)
+void moduleInit(Modules *modules, Storage *storage, bool implLibsEnabled, UmkaPathCallback pathCallback, Error *error)
 {
     for (int i = 0; i < MAX_MODULES; i++)
     {
@@ -241,10 +252,11 @@ void moduleInit(Modules *modules, Storage *storage, bool implLibsEnabled, Error 
     modules->numModules = 0;
     modules->numModuleSources = 0;
     modules->implLibsEnabled = implLibsEnabled;
+    modules->pathCallback = pathCallback;
     modules->storage = storage;
     modules->error = error;
 
-    if (!moduleCurFolder(modules->curFolder, DEFAULT_STR_LEN + 1))
+    if (!moduleCurFolder(modules, modules->curFolder, DEFAULT_STR_LEN + 1))
         modules->error->handler(modules->error->context, "Cannot get current folder");
 }
 
@@ -353,13 +365,13 @@ int moduleAdd(Modules *modules, const char *path)
 
         // First, search for an implementation library with an OS-specific suffix
         sprintf(libPath, "%s%s%s%s.umi", pathPrefix, module->folder, module->name, moduleImplLibSuffix());
-        module->implLib = moduleLoadImplLib(libPath);
+        module->implLib = moduleLoadImplLib(modules, libPath);
 
         // If not found, search for an implementation library without suffix
         if (!module->implLib)
         {
             sprintf(libPath, "%s%s%s.umi", pathPrefix, module->folder, module->name);
-            module->implLib = moduleLoadImplLib(libPath);
+            module->implLib = moduleLoadImplLib(modules, libPath);
         }
     }
 
@@ -427,8 +439,9 @@ bool moduleRegularizePath(const Modules *modules, const char *path, const char *
     const char *readCh = absolutePath;
     char *writeCh = regularizedPath;
     int numDots = 0;
+    bool valid = true;
 
-    while (*readCh)
+    while (*readCh && valid)
     {
         switch (*readCh)
         {
@@ -444,7 +457,10 @@ bool moduleRegularizePath(const Modules *modules, const char *path, const char *
                 if (numDots == 2)   // "../" or "..\"
                 {
                     if (numSeparators < 2)
-                        return false;
+                    {
+                        valid = false;
+                        break;
+                    }
 
                     numSeparators--;
                     writeCh = separators[numSeparators - 1] + 1;
@@ -489,7 +505,10 @@ bool moduleRegularizePath(const Modules *modules, const char *path, const char *
         readCh++;
     }
 
-    if (numDots > 0)
+    storageRemove(modules->storage, separators);
+    storageRemove(modules->storage, absolutePath);
+
+    if (!valid || numDots > 0)
         return false;
 
     *writeCh = 0;
@@ -501,6 +520,28 @@ void moduleAssertRegularizePath(const Modules *modules, const char *path, const 
 {
     if (!moduleRegularizePath(modules, path, curFolder, regularizedPath, size))
         modules->error->handler(modules->error->context, "Invalid module path %s", path);
+}
+
+
+const char *modulePatchPath(const Modules *modules, const char *path, char *patchedPath, int size, bool toSystem)
+{
+    if (!modules->pathCallback || !path)
+        return path;
+
+    // Umka paths are passed to the callback as absolute paths with "." and ".." resolved
+    char regularizedPath[DEFAULT_STR_LEN + 1];
+    if (toSystem)
+    {
+        if (!moduleRegularizePath(modules, path, modules->curFolder, regularizedPath, DEFAULT_STR_LEN + 1))
+            return NULL;
+        path = regularizedPath;
+    }
+
+    if (!modules->pathCallback(modules->error->context, path, patchedPath, size, toSystem))
+        return NULL;
+
+    patchedPath[size - 1] = 0;
+    return patchedPath;
 }
 
 
