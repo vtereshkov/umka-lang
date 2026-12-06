@@ -11,6 +11,18 @@ typedef struct tagUmka Umka;
 ```
 Umka interpreter instance handle.
 
+```
+typedef const char *(*UmkaModuleCallback)(Umka *umka, const char *fileName);
+```
+Module source callback that can be set by `umkaInit`. Called when the source of the main module or an imported module is needed and has been neither passed to `umkaInit` nor added by `umkaAddModule`. If the callback returns `NULL`, the source is read from the physical file `fileName`. The modules whose sources are provided by the callback are treated as physical files, e.g., they cannot resolve the external functions registered by `umkaAddFunc`.
+
+Parameters:
+
+* `umka`: Interpreter instance handle. The callback can be called from `umkaInit`, before the instance is fully initialized
+* `fileName`: Absolute module file path
+
+Returned value: Module source string, or `NULL` to read the source from the file. The string is copied immediately after the callback returns.
+
 ### Functions
 
 ```
@@ -22,7 +34,7 @@ Returned value: Interpreter instance handle.
 
 ```
 UMKA_API bool umkaInit(Umka *umka, const char *fileName, const char *sourceString, 
-                       int stackSize, void *reserved, 
+                       int stackSize, UmkaModuleCallback moduleCallback, 
                        int argc, char **argv, 
                        bool fileSystemEnabled, bool implLibsEnabled,
                        UmkaWarningCallback warningCallback);
@@ -35,6 +47,7 @@ Parameters:
 * `fileName`: Umka source file name
 * `sourceString`: Optional string buffer that contains the program source. If not `NULL`, the program source is read from this string rather than from a file. Even in this case, some fake `fileName` should be specified
 * `stackSize`: Umka stack size, in slots
+* `moduleCallback`: Module source callback. If `NULL`, the module sources that have been neither passed to `umkaInit` nor added by `umkaAddModule` are read from files
 * `argc`/`argv`: C/C++ command-line parameter data
 * `fileSystemEnabled`: Allows the Umka program to access the file system
 * `implLibsEnabled`: Allows the Umka program to use UMIs

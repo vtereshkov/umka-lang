@@ -205,14 +205,14 @@ static void compilerRestoreCodepage(Umka *umka)
 }
 
 
-void compilerInit(Umka *umka, const char *fileName, const char *sourceString, int stackSize, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled)
+void compilerInit(Umka *umka, const char *fileName, const char *sourceString, int stackSize, UmkaModuleCallback moduleCallback, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled)
 {
     compilerSetCodepage(umka);
 
     compilerSetAPI(umka);
 
     storageInit  (&umka->storage, &umka->error);
-    moduleInit   (&umka->modules, &umka->storage, implLibsEnabled, &umka->error);
+    moduleInit   (&umka->modules, &umka->storage, implLibsEnabled, moduleCallback, &umka->error);
     blocksInit   (&umka->blocks, &umka->error);
     externalInit (&umka->externals, &umka->storage);
     typeInit     (&umka->types, &umka->modules, &umka->blocks, &umka->storage, &umka->error);
@@ -233,7 +233,12 @@ void compilerInit(Umka *umka, const char *fileName, const char *sourceString, in
     
     umka->lex.fileName = filePath;
 
-    lexInit(&umka->lex, &umka->storage, &umka->debug, filePath, sourceString, false, &umka->error);
+    // Module sources provided by the callback are treated as physical files
+    const char *callbackSource = (!sourceString && umka->modules.moduleCallback) ? umka->modules.moduleCallback(umka, filePath) : NULL;
+
+    lexInit(&umka->lex, &umka->storage, &umka->debug, filePath, sourceString ? sourceString : callbackSource, false, &umka->error);
+    if (callbackSource)
+        umka->lex.hasSourceString = false;
 
     umka->blocks.module = moduleAdd(&umka->modules, "#universe");
 
