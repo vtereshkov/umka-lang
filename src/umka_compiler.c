@@ -233,12 +233,7 @@ void compilerInit(Umka *umka, const char *fileName, const char *sourceString, in
     
     umka->lex.fileName = filePath;
 
-    // Module sources provided by the callback are treated as physical files
-    const char *callbackSource = (!sourceString && umka->modules.moduleCallback) ? umka->modules.moduleCallback(umka, filePath) : NULL;
-
-    lexInit(&umka->lex, &umka->storage, &umka->debug, filePath, sourceString ? sourceString : callbackSource, false, &umka->error);
-    if (callbackSource)
-        umka->lex.hasSourceString = false;
+    lexInit(&umka->lex, &umka->storage, &umka->debug, filePath, sourceString, false, umka->modules.moduleCallback, &umka->error);
 
     umka->blocks.module = moduleAdd(&umka->modules, "#universe");
 
