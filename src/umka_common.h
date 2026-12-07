@@ -130,6 +130,7 @@ typedef struct
     int numModules, numModuleSources;
     char curFolder[DEFAULT_STR_LEN + 1];
     bool implLibsEnabled;
+    UmkaModuleCallback moduleCallback;
     Storage *storage;
     Error *error;
 } Modules;
@@ -201,7 +202,7 @@ char *storageAddStr             (Storage *storage, int64_t len);
 void storageRemove              (Storage *storage, void *data);
 void *storageRealloc            (Storage *storage, void *data, int64_t size);
 
-void  moduleInit                (Modules *modules, Storage *storage, bool implLibsEnabled, Error *error);
+void  moduleInit                (Modules *modules, Storage *storage, bool implLibsEnabled, UmkaModuleCallback moduleCallback, Error *error);
 void  moduleFree                (Modules *modules);
 void  moduleNameFromPath        (const Modules *modules, const char *path, char *folder, char *name, int size);
 int   moduleFind                (const Modules *modules, const char *path);

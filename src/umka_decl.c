@@ -836,7 +836,7 @@ static void parseImportItem(Umka *umka)
 
     char path[DEFAULT_STR_LEN + 1] = "";
 
-    // Module source strings, if any, have precedence over files
+    // Module source strings, if any, have precedence over callbacks and files
     const char *sourceString = NULL;
     bool sourceTrusted = false;
 
@@ -874,7 +874,7 @@ static void parseImportItem(Umka *umka)
         int currentModule       = umka->blocks.module;
         DebugInfo currentDebug  = umka->debug;
         Lexer currentLex        = umka->lex;
-        lexInit(&umka->lex, &umka->storage, &umka->debug, path, sourceString, sourceTrusted, &umka->error);
+        lexInit(&umka->lex, &umka->storage, &umka->debug, path, sourceString, sourceTrusted, umka->modules.moduleCallback, &umka->error);
 
         lexNext(&umka->lex);
         importedModule = parseModule(umka);

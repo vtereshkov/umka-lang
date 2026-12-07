@@ -41,7 +41,7 @@ typedef struct tagUmka
 } Umka;
 
 
-void compilerInit               (Umka *umka, const char *fileName, const char *sourceString, int stackSize, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled);
+void compilerInit               (Umka *umka, const char *fileName, const char *sourceString, int stackSize, UmkaModuleCallback moduleCallback, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled);
 void compilerFree               (Umka *umka);
 void compilerCompile            (Umka *umka);
 void compilerRun                (Umka *umka);

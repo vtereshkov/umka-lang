@@ -152,8 +152,11 @@ typedef struct
 typedef void (*UmkaWarningCallback)(UmkaError *warning);
 
 
+typedef const char *(*UmkaModuleCallback)(Umka *umka, const char *fileName);
+
+
 typedef Umka *(*UmkaAlloc)                      (void);
-typedef bool (*UmkaInit)                        (Umka *umka, const char *fileName, const char *sourceString, int stackSize, void *reserved, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled, UmkaWarningCallback warningCallback);
+typedef bool (*UmkaInit)                        (Umka *umka, const char *fileName, const char *sourceString, int stackSize, UmkaModuleCallback moduleCallback, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled, UmkaWarningCallback warningCallback);
 typedef bool (*UmkaCompile)                     (Umka *umka);
 typedef int  (*UmkaRun)                         (Umka *umka);
 typedef int  (*UmkaCall)                        (Umka *umka, UmkaFuncContext *fn);
@@ -248,7 +251,7 @@ typedef struct
 
 
 UMKA_API Umka *umkaAlloc                    (void);
-UMKA_API bool umkaInit                      (Umka *umka, const char *fileName, const char *sourceString, int stackSize, void *reserved, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled, UmkaWarningCallback warningCallback);
+UMKA_API bool umkaInit                      (Umka *umka, const char *fileName, const char *sourceString, int stackSize, UmkaModuleCallback moduleCallback, int argc, char **argv, bool fileSystemEnabled, bool implLibsEnabled, UmkaWarningCallback warningCallback);
 UMKA_API bool umkaCompile                   (Umka *umka);
 UMKA_API int  umkaRun                       (Umka *umka);
 UMKA_API int  umkaCall                      (Umka *umka, UmkaFuncContext *fn);

@@ -231,7 +231,7 @@ static bool modulePathIsAbsolute(const char *path)
 }
 
 
-void moduleInit(Modules *modules, Storage *storage, bool implLibsEnabled, Error *error)
+void moduleInit(Modules *modules, Storage *storage, bool implLibsEnabled, UmkaModuleCallback moduleCallback, Error *error)
 {
     for (int i = 0; i < MAX_MODULES; i++)
     {
@@ -241,6 +241,7 @@ void moduleInit(Modules *modules, Storage *storage, bool implLibsEnabled, Error 
     modules->numModules = 0;
     modules->numModuleSources = 0;
     modules->implLibsEnabled = implLibsEnabled;
+    modules->moduleCallback = moduleCallback;
     modules->storage = storage;
     modules->error = error;
 

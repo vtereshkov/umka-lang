@@ -105,23 +105,25 @@ enum
 };
 
 
-void lexInit(Lexer *lex, Storage *storage, DebugInfo *debug, const char *fileName, const char *sourceString, bool trusted, Error *error)
+void lexInit(Lexer *lex, Storage *storage, DebugInfo *debug, const char *fileName, const char *sourceString, bool trusted, UmkaModuleCallback moduleCallback, Error *error)
 {
     // Initialize lexer
     errno = 0;
 
     lex->error = error;
     lex->storage = storage;
-    lex->hasSourceString = false;
+    lex->hasSourceString = sourceString != NULL;
     lex->trusted = trusted;
     lex->buf = NULL;
     int bufLen = 0;
 
+    // Source priority: string buffer, callback (the source is treated as a file), file
+    if (!sourceString && moduleCallback)
+        sourceString = moduleCallback(error->context, fileName);
+
     if (sourceString)
     {
         // Read source from a string buffer
-        lex->hasSourceString = true;
-
         bufLen = strlen(sourceString);
         lex->buf = storageAdd(lex->storage, bufLen + 1);
         strcpy(lex->buf, sourceString);
