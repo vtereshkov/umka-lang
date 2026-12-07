@@ -2516,7 +2516,7 @@ static void parseSelectors(Umka *umka, const Type **type, Const *constant, bool 
 
 
 // designator = (primary | typeCast | compositeLiteral | enumConst) selectors.
-static void parseDesignator(Umka *umka, const Type **type, Const *constant, bool *isVar, bool *isCall, bool *isCompLit, const int **inPlaceOffset)
+static void parseDesignator(Umka *umka, const Type **type, Const *constant, bool *isVar, bool *isCall, bool *isCompLit, bool *isExitCall, const int **inPlaceOffset)
 {
     const Ident *ident = NULL;
     if (umka->lex.tok.kind == TOK_IDENT && (ident = parseQualIdent(umka)) && ident->kind != IDENT_TYPE)
@@ -2526,6 +2526,9 @@ static void parseDesignator(Umka *umka, const Type **type, Const *constant, bool
     }
     else
         parseTypeCastOrCompositeLiteralOrEnumConst(umka, ident, type, constant, isVar, isCall, isCompLit, inPlaceOffset);
+
+    if (isExitCall)
+        *isExitCall = ident && ident->kind == IDENT_BUILTIN_FN && ident->builtin == BUILTIN_EXIT;
 
     parseSelectors(umka, type, constant, isVar, isCall, isCompLit);
 
@@ -2555,9 +2558,9 @@ static void parseDesignator(Umka *umka, const Type **type, Const *constant, bool
 
 
 // designatorList = designator {"," designator}.
-void parseDesignatorList(Umka *umka, const Type **type, Const *constant, bool *isVar, bool *isCall, bool *isCompLit)
+void parseDesignatorList(Umka *umka, const Type **type, Const *constant, bool *isVar, bool *isCall, bool *isCompLit, bool *isExitCall)
 {
-    parseDesignator(umka, type, constant, isVar, isCall, isCompLit, NULL);
+    parseDesignator(umka, type, constant, isVar, isCall, isCompLit, isExitCall, NULL);
 
     if (umka->lex.tok.kind == TOK_COMMA && (*isVar) && !(*isCall) && !(*isCompLit))
     {
@@ -2580,7 +2583,7 @@ void parseDesignatorList(Umka *umka, const Type **type, Const *constant, bool *i
             lexNext(&umka->lex);
 
             bool fieldIsVar, fieldIsCall, fieldIsCompLit;
-            parseDesignator(umka, &fieldType, NULL, &fieldIsVar, &fieldIsCall, &fieldIsCompLit, NULL);
+            parseDesignator(umka, &fieldType, NULL, &fieldIsVar, &fieldIsCall, &fieldIsCompLit, NULL, NULL);
 
             if (!fieldIsVar || fieldIsCall || fieldIsCompLit)
                 umka->error.handler(umka->error.context, "Inconsistent designator list");
@@ -2612,7 +2615,7 @@ static void parseFactor(Umka *umka, const Type **type, Const *constant, const in
         {
             // A designator that isVar is always an addressable quantity (a structured type or a pointer to a value type)
             bool isVar, isCall, isCompLit;
-            parseDesignator(umka, type, constant, &isVar, &isCall, &isCompLit, inPlaceOffset);
+            parseDesignator(umka, type, constant, &isVar, &isCall, &isCompLit, NULL, inPlaceOffset);
             if (isVar)
             {
                 if (!typeStructured(*type))
@@ -2720,7 +2723,7 @@ static void parseFactor(Umka *umka, const Type **type, Const *constant, const in
             lexNext(&umka->lex);
 
             bool isVar, isCall, isCompLit;
-            parseDesignator(umka, type, NULL, &isVar, &isCall, &isCompLit, NULL);
+            parseDesignator(umka, type, NULL, &isVar, &isCall, &isCompLit, NULL, NULL);
 
             if (!isVar)
                 umka->error.handler(umka->error.context, "Cannot take address");

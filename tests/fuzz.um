@@ -1430,7 +1430,6 @@ fn classify_int(n: int): str {
             }
             return "other"
     }
-    return ""
 }
 
 fn section_switch() {
@@ -3839,7 +3838,6 @@ fn classifyKind(x: any): str {
         default:
             return "other"
     }
-    return ""
 }
 
 fn section_type_switch_default() {

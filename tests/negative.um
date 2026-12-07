@@ -112,6 +112,85 @@ fn f(c: bool): int {
 }
 fn main() {}`},
 
+    {.noError, "", `
+fn f(c: bool): int {
+    if c {
+        return 1
+    } else {
+        return 2
+    }
+}
+fn g(x: int): int {
+    switch x {
+        case 1: return 10
+        case 2: {return 20}
+        default:
+            if x > 0 {return 30} else if x < 0 {return 40} else {return 50}
+    }
+}
+fn h(a: any): str {
+    switch v := type(a) {
+        case int: return "int"
+        default: exit(1, "Unexpected type")
+    }
+}
+fn main() {
+    printf("%v %v %v", f(true), g(2), h(3))
+}`},
+
+    {.compileError, "Function must return a value", `
+fn f(x: int): int {
+    if x > 0 {
+        return 1
+    } else if x < 0 {
+        return -1
+    }
+}
+fn main() {}`},
+
+    {.compileError, "Function must return a value", `
+fn f(x: int): int {
+    switch x {
+        case 1: return 10
+        case 2: printf("2")
+        default: return 30
+    }
+}
+fn main() {}`},
+
+    {.compileError, "Function must return a value", `
+fn f(x: int): int {
+    switch x {
+        case 1: return 10
+    }
+}
+fn main() {}`},
+
+    {.compileError, "Function must return a value", `
+type Button = enum {left; middle; right}
+fn f(b: Button): int {
+    switch b {
+        case .left: return 1
+        case .middle, .right: return 2
+    }
+}
+fn main() {}`},
+
+    {.compileError, "Function must return a value", `
+fn f(): int {
+    for true {
+        return 1
+    }
+}
+fn main() {}`},
+
+    {.compileError, "Function must return a value", `
+fn f(): int {
+    exit := fn(code: int, msg: str) {}
+    exit(1, "")
+}
+fn main() {}`},
+
     {.compileError, "Too many expressions in list", `
 fn main() {
     var a: [17]int
@@ -584,6 +663,70 @@ type T = struct {p: weak ^T}
 fn main() {
     var t: T
     printf("%v", t.p)
+}`},
+
+    {.warning, "Unreachable code", `
+fn f(c: bool): int {
+    if c {
+        return 1
+    } else {
+        return 2
+    }
+    return 3
+}
+fn main() {
+    printf("%v", f(true))
+}`},
+
+    {.noWarning, "", `
+fn f(x: int): int {
+    switch x {
+        case 1: return 1;
+        default: exit(1, "Bad"); ;
+    }
+}
+fn main() {
+    printf("%v", f(1))
+}`},
+
+    {.warning, "Missing case .right", `
+type Button = enum {left; middle; right}
+fn main() {
+    var b: Button
+    switch b {
+        case .left: printf("L")
+    }
+}`},
+
+    {.warning, "Missing case .middle", `
+type Button = enum {left; middle; right}
+fn main() {
+    var b: Button
+    switch b {
+        case .left: printf("L")
+    }
+}`},
+
+    {.warning, "Missing case .zero", `
+type Color = enum {red = 1; green}
+fn main() {
+    var c: Color
+    switch c {
+        case .red, .green: printf("RG")
+    }
+}`},
+
+    {.noWarning, "", `
+type Button = enum {left; middle; right}
+fn main() {
+    var b: Button
+    switch b {
+        case .left, .middle, .right: printf("LMR")
+    }
+    switch b {
+        case .left: printf("L")
+        default:
+    }
 }`},
 
     {.noWarning, "", `

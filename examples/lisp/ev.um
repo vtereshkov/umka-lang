@@ -217,7 +217,6 @@ fn apply(f, x, a: ^Expr): ^Expr {
         return apply(car(cdr(cdr(f))), x, cons(cons(car(cdr(f)), car(cdr(cdr(f)))), a))
     }
     exit(1, "Illegal function call")
-    return null
 }
 
 

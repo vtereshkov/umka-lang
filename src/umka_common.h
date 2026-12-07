@@ -141,7 +141,6 @@ typedef struct
     int block;
     const struct tagIdent *fn;
     int localVarSize;           // For function blocks only
-    bool hasReturn;
 } BlockStackSlot;
 
 

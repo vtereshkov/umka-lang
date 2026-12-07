@@ -1432,7 +1432,15 @@ for i, x in a {
 
 Terminates the execution of the innermost enclosing function and transfers the control to the calling function. For functions with non-`void` return value types, the `return` keyword should be followed by an expression or expression list whose types are compatible with the return value types declared in the function signature.
 
-For functions with non-`void` return value types, the function block should have a `return` statement at its top level. A `return` statement in a nested block, e.g., in a branch of an `if` or `switch` statement, does not satisfy this requirement. 
+For functions with non-`void` return value types, the statement list of the function block should be terminating. A statement list is terminating if it contains a terminating statement. A terminating statement is one of the following:
+
+* A `return` statement
+* A call to the built-in `exit` function
+* A block whose statement list is terminating
+* An `if` statement with an `else` branch, if both branches are terminating
+* A `switch` statement with a `default` statement list, if all its statement lists are terminating
+
+A `for` statement is never terminating.
 
 Syntax:
 
@@ -1453,6 +1461,16 @@ fn sqr(x: real): real {
 
 fn p(a: int): (int, bool) {
     return 2 * a, true
+}
+
+fn sign(x: int): int {
+    if x > 0 {
+        return 1
+    } else if x < 0 {
+        return -1
+    } else {
+        return 0
+    }
 }
 ```
 

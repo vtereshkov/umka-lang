@@ -8,8 +8,8 @@
 #include "umka_decl.h"
 
 
-static void parseStmtList(Umka *umka);
-static void parseBlock(Umka *umka);
+static void parseStmtList(Umka *umka, bool *isTerminating);
+static void parseBlock(Umka *umka, bool *isTerminating);
 
 
 void doZeroVar(Umka *umka, const Ident *ident)
@@ -159,6 +159,13 @@ static bool doFnDeclLookahead(Umka *umka)
 
     lexNext(&lookaheadLex);
     return lookaheadLex.tok.kind == TOK_IDENT;
+}
+
+
+static bool doEmptyStmtLookahead(Umka *umka)
+{
+    const TokenKind kind = umka->lex.tok.kind;
+    return kind == TOK_SEMICOLON || kind == TOK_IMPLICIT_SEMICOLON || kind == TOK_RBRACE || kind == TOK_CASE || kind == TOK_DEFAULT;
 }
 
 
@@ -398,15 +405,17 @@ static void parseIncDecStmt(Umka *umka, const Type *type, TokenKind op)
 
 // simpleStmt = assignmentStmt | shortAssignmentStmt | incDecStmt | callStmt.
 // callStmt   = designator.
-static void parseSimpleStmt(Umka *umka)
+static void parseSimpleStmt(Umka *umka, bool *isTerminating)
 {
+    *isTerminating = false;
+
     if (doShortVarDeclLookahead(umka))
         parseShortVarDecl(umka);
     else
     {
         const Type *type = NULL;
-        bool isVar, isCall, isCompLit;
-        parseDesignatorList(umka, &type, NULL, &isVar, &isCall, &isCompLit);
+        bool isVar, isCall, isCompLit, isExitCall;
+        parseDesignatorList(umka, &type, NULL, &isVar, &isCall, &isCompLit, &isExitCall);
 
         TokenKind op = umka->lex.tok.kind;
 
@@ -437,13 +446,15 @@ static void parseSimpleStmt(Umka *umka)
                 umka->error.handler(umka->error.context, "Assignment or function call expected");
             if (type->kind != TYPE_VOID)
                 genPop(&umka->gen);  // Manually remove result
+
+            *isTerminating = isExitCall;
         }
     }
 }
 
 
 // ifStmt = "if" [shortVarDecl ";"] expr block ["else" (ifStmt | block)].
-static void parseIfStmt(Umka *umka)
+static void parseIfStmt(Umka *umka, bool *isTerminating)
 {
     lexEat(&umka->lex, TOK_IF);
 
@@ -465,7 +476,8 @@ static void parseIfStmt(Umka *umka)
     genIfCondEpilog(&umka->gen);
 
     // block
-    parseBlock(umka);
+    bool isThenTerminating, isElseTerminating = false;
+    parseBlock(umka, &isThenTerminating);
 
     // ["else" (ifStmt | block)]
     if (umka->lex.tok.kind == TOK_ELSE)
@@ -474,9 +486,9 @@ static void parseIfStmt(Umka *umka)
         lexNext(&umka->lex);
 
         if (umka->lex.tok.kind == TOK_IF)
-            parseIfStmt(umka);
+            parseIfStmt(umka, &isElseTerminating);
         else
-            parseBlock(umka);
+            parseBlock(umka, &isElseTerminating);
 
         genIfElseEpilog(&umka->gen);
     }
@@ -485,6 +497,8 @@ static void parseIfStmt(Umka *umka)
         genIfEpilog(&umka->gen);
     }
 
+    *isTerminating = isThenTerminating && isElseTerminating;
+
     // Additional scope embracing shortVarDecl and statement body
     identFree(&umka->idents, blocksCurrent(&umka->blocks));
     blocksLeave(&umka->blocks);
@@ -492,7 +506,7 @@ static void parseIfStmt(Umka *umka)
 
 
 // exprCase = "case" expr {"," expr} ":" stmtList.
-static void parseExprCase(Umka *umka, const Type *selectorType, ConstArray *existingConstants)
+static void parseExprCase(Umka *umka, const Type *selectorType, ConstArray *existingConstants, bool *isTerminating)
 {
     lexEat(&umka->lex, TOK_CASE);
 
@@ -529,7 +543,7 @@ static void parseExprCase(Umka *umka, const Type *selectorType, ConstArray *exis
     // Additional scope embracing stmtList
     blocksEnter(&umka->blocks);
 
-    parseStmtList(umka);
+    parseStmtList(umka, isTerminating);
 
     // Additional scope embracing stmtList
     identFree(&umka->idents, blocksCurrent(&umka->blocks));
@@ -540,7 +554,7 @@ static void parseExprCase(Umka *umka, const Type *selectorType, ConstArray *exis
 
 
 // typeCase = "case" type ":" stmtList.
-static void parseTypeCase(Umka *umka, const char *concreteVarName, ConstArray *existingConcreteTypes)
+static void parseTypeCase(Umka *umka, const char *concreteVarName, ConstArray *existingConcreteTypes, bool *isTerminating)
 {
     lexEat(&umka->lex, TOK_CASE);
 
@@ -583,7 +597,7 @@ static void parseTypeCase(Umka *umka, const char *concreteVarName, ConstArray *e
     doPushVarPtr(umka, concreteIdent);
     genSwapAssign(&umka->gen, concreteType);
 
-    parseStmtList(umka);
+    parseStmtList(umka, isTerminating);
 
     // Additional scope embracing stmtList
     identFree(&umka->idents, blocksCurrent(&umka->blocks));
@@ -596,7 +610,7 @@ static void parseTypeCase(Umka *umka, const char *concreteVarName, ConstArray *e
 
 
 // default = "default" ":" stmtList.
-static void parseDefault(Umka *umka)
+static void parseDefault(Umka *umka, bool *isTerminating)
 {
     lexEat(&umka->lex, TOK_DEFAULT);
     lexEat(&umka->lex, TOK_COLON);
@@ -604,7 +618,7 @@ static void parseDefault(Umka *umka)
     // Additional scope embracing stmtList
     blocksEnter(&umka->blocks);
 
-    parseStmtList(umka);
+    parseStmtList(umka, isTerminating);
 
     // Additional scope embracing stmtList
     identFree(&umka->idents, blocksCurrent(&umka->blocks));
@@ -613,7 +627,7 @@ static void parseDefault(Umka *umka)
 
 
 // exprSwitchStmt = "switch" [shortVarDecl ";"] expr "{" {exprCase} [default] "}".
-static void parseExprSwitchStmt(Umka *umka)
+static void parseExprSwitchStmt(Umka *umka, bool *isTerminating)
 {
     lexEat(&umka->lex, TOK_SWITCH);
 
@@ -639,18 +653,30 @@ static void parseExprSwitchStmt(Umka *umka)
     lexEat(&umka->lex, TOK_LBRACE);
 
     int numCases = 0;
+    bool areCasesTerminating = true, isDefaultTerminating = false;
     ConstArray existingConstants;
     constArrayAlloc(&existingConstants, &umka->storage, type);
 
     while (umka->lex.tok.kind == TOK_CASE)
     {
-        parseExprCase(umka, type, &existingConstants);
+        bool isCaseTerminating;
+        parseExprCase(umka, type, &existingConstants, &isCaseTerminating);
+        areCasesTerminating = areCasesTerminating && isCaseTerminating;
         numCases++;
     }
 
     // [default]
     if (umka->lex.tok.kind == TOK_DEFAULT)
-        parseDefault(umka);
+        parseDefault(umka, &isDefaultTerminating);
+    else if (typeEnum(type))
+    {
+        for (int i = 0; i < type->numItems; i++)
+            if (constArrayFind(&umka->consts, &existingConstants, type->enumConst[i]->val) < 0)
+                umka->error.warningHandler(umka->error.context, NULL, "Missing case .%s", type->enumConst[i]->name);
+    }
+
+    // Enumerations are not range-checked, so even an exhaustive switch needs default to be terminating
+    *isTerminating = areCasesTerminating && isDefaultTerminating;
 
     constArrayFree(&existingConstants);
 
@@ -665,7 +691,7 @@ static void parseExprSwitchStmt(Umka *umka)
 
 
 // typeSwitchStmt = "switch" ident ":=" "type" "(" expr ")" "{" {typeCase} [default] "}".
-static void parseTypeSwitchStmt(Umka *umka)
+static void parseTypeSwitchStmt(Umka *umka, bool *isTerminating)
 {
     lexEat(&umka->lex, TOK_SWITCH);
 
@@ -698,18 +724,23 @@ static void parseTypeSwitchStmt(Umka *umka)
     lexEat(&umka->lex, TOK_LBRACE);
 
     int numCases = 0;
+    bool areCasesTerminating = true, isDefaultTerminating = false;
     ConstArray existingConcreteTypes;
     constArrayAlloc(&existingConcreteTypes, &umka->storage, umka->types.predecl.ptrVoidType);
 
     while (umka->lex.tok.kind == TOK_CASE)
     {
-        parseTypeCase(umka, concreteVarName, &existingConcreteTypes);
+        bool isCaseTerminating;
+        parseTypeCase(umka, concreteVarName, &existingConcreteTypes, &isCaseTerminating);
+        areCasesTerminating = areCasesTerminating && isCaseTerminating;
         numCases++;
     }
 
     // [default]
     if (umka->lex.tok.kind == TOK_DEFAULT)
-        parseDefault(umka);
+        parseDefault(umka, &isDefaultTerminating);
+
+    *isTerminating = areCasesTerminating && isDefaultTerminating;
 
     constArrayFree(&existingConcreteTypes);
 
@@ -724,12 +755,12 @@ static void parseTypeSwitchStmt(Umka *umka)
 
 
 // switchStmt = exprSwitchStmt | typeSwitchStmt.
-static void parseSwitchStmt(Umka *umka)
+static void parseSwitchStmt(Umka *umka, bool *isTerminating)
 {
     if (doTypeSwitchStmtLookahead(umka))
-        parseTypeSwitchStmt(umka);
+        parseTypeSwitchStmt(umka, isTerminating);
     else
-        parseExprSwitchStmt(umka);
+        parseExprSwitchStmt(umka, isTerminating);
 }
 
 
@@ -792,7 +823,8 @@ static void parseForHeader(Umka *umka, ForPostStmt *postStmt)
             // Additional scope embracing simpleStmt (prevents a shortVarDecl in simpleStmt from being visible in the statement body)
             blocksEnter(&umka->blocks);
 
-            parseSimpleStmt(umka);
+            bool isPostStmtTerminating;
+            parseSimpleStmt(umka, &isPostStmtTerminating);
 
             // Additional scope embracing simpleStmt
             identFree(&umka->idents, blocksCurrent(&umka->blocks));
@@ -1051,7 +1083,8 @@ static void parseForStmt(Umka *umka)
         parseForHeader(umka, &deferredPostStmt);
 
     // block
-    parseBlock(umka);
+    bool isBodyTerminating;
+    parseBlock(umka, &isBodyTerminating);
 
     // 'continue' epilog
     genGotosEpilog(&umka->gen, umka->gen.continues);
@@ -1107,10 +1140,10 @@ static void parseContinueStmt(Umka *umka)
 
 
 // returnStmt = "return" [exprList].
-static void parseReturnStmt(Umka *umka)
+static void parseReturnStmt(Umka *umka, bool *isTerminating)
 {
     lexEat(&umka->lex, TOK_RETURN);
-    umka->blocks.item[umka->blocks.top].hasReturn = true;
+    *isTerminating = true;
 
     // Get function signature
     const Signature *sig = NULL;
@@ -1152,17 +1185,19 @@ static void parseReturnStmt(Umka *umka)
 
 
 // stmt = decl | block | simpleStmt | ifStmt | switchStmt | forStmt | breakStmt | continueStmt | returnStmt.
-static void parseStmt(Umka *umka)
+static void parseStmt(Umka *umka, bool *isTerminating)
 {
     if (doFnDeclLookahead(umka))
         umka->error.handler(umka->error.context, "Nested functions should be declared as variables");
+
+    *isTerminating = false;
 
     switch (umka->lex.tok.kind)
     {
         case TOK_TYPE:
         case TOK_CONST:
-        case TOK_VAR:       parseDecl(umka);            break;
-        case TOK_LBRACE:    parseBlock(umka);           break;
+        case TOK_VAR:       parseDecl(umka);                        break;
+        case TOK_LBRACE:    parseBlock(umka, isTerminating);        break;
         case TOK_IDENT:
         case TOK_CARET:
         case TOK_WEAK:
@@ -1170,13 +1205,13 @@ static void parseStmt(Umka *umka)
         case TOK_STRUCT:
         case TOK_INTERFACE:
         case TOK_MAP:
-        case TOK_FN:        parseSimpleStmt(umka);      break;
-        case TOK_IF:        parseIfStmt(umka);          break;
-        case TOK_SWITCH:    parseSwitchStmt(umka);      break;
-        case TOK_FOR:       parseForStmt(umka);         break;
-        case TOK_BREAK:     parseBreakStmt(umka);       break;
-        case TOK_CONTINUE:  parseContinueStmt(umka);    break;
-        case TOK_RETURN:    parseReturnStmt(umka);      break;
+        case TOK_FN:        parseSimpleStmt(umka, isTerminating);   break;
+        case TOK_IF:        parseIfStmt(umka, isTerminating);       break;
+        case TOK_SWITCH:    parseSwitchStmt(umka, isTerminating);   break;
+        case TOK_FOR:       parseForStmt(umka);                     break;
+        case TOK_BREAK:     parseBreakStmt(umka);                   break;
+        case TOK_CONTINUE:  parseContinueStmt(umka);                break;
+        case TOK_RETURN:    parseReturnStmt(umka, isTerminating);   break;
 
         default: break;
     }
@@ -1184,11 +1219,23 @@ static void parseStmt(Umka *umka)
 
 
 // stmtList = Stmt {";" Stmt}.
-static void parseStmtList(Umka *umka)
+static void parseStmtList(Umka *umka, bool *isTerminating)
 {
+    *isTerminating = false;
+    bool isUnreachableReported = false;
+
     while (1)
     {
-        parseStmt(umka);
+        if (*isTerminating && !isUnreachableReported && !doEmptyStmtLookahead(umka))
+        {
+            umka->error.warningHandler(umka->error.context, NULL, "Unreachable code");
+            isUnreachableReported = true;
+        }
+
+        bool isStmtTerminating;
+        parseStmt(umka, &isStmtTerminating);
+        *isTerminating = *isTerminating || isStmtTerminating;
+
         if (umka->lex.tok.kind != TOK_SEMICOLON && umka->lex.tok.kind != TOK_IMPLICIT_SEMICOLON)
             break;
         lexNext(&umka->lex);
@@ -1197,12 +1244,12 @@ static void parseStmtList(Umka *umka)
 
 
 // block = "{" StmtList "}".
-static void parseBlock(Umka *umka)
+static void parseBlock(Umka *umka, bool *isTerminating)
 {
     lexEat(&umka->lex, TOK_LBRACE);
     blocksEnter(&umka->blocks);
 
-    parseStmtList(umka);
+    parseStmtList(umka, isTerminating);
 
     identFree(&umka->idents, blocksCurrent(&umka->blocks));
     blocksLeave(&umka->blocks);
@@ -1285,9 +1332,8 @@ void parseFnBlock(Umka *umka, Ident *fn, const Type *upvaluesStructType)
     blocksEnter(&umka->blocks);
 
     // StmtList
-    parseStmtList(umka);
-
-    const bool hasReturn = umka->blocks.item[umka->blocks.top].hasReturn;
+    bool isTerminating;
+    parseStmtList(umka, &isTerminating);
 
     // Additional scope embracing StmtList
     identFree(&umka->idents, blocksCurrent(&umka->blocks));
@@ -1312,7 +1358,7 @@ void parseFnBlock(Umka *umka, Ident *fn, const Type *upvaluesStructType)
     blocksLeave(&umka->blocks);
     lexEat(&umka->lex, TOK_RBRACE);
 
-    if (!hasReturn && fn->type->sig->resultType->kind != TYPE_VOID)
+    if (!isTerminating && fn->type->sig->resultType->kind != TYPE_VOID)
         umka->error.handler(umka->error.context, "Function must return a value");
 }
 

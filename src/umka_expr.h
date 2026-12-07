@@ -11,7 +11,7 @@ void doExplicitTypeConv             (Umka *umka, const Type *dest, const Type **
 void doApplyOperator                (Umka *umka, const Type **type, const Type **rightType, Const *constant, Const *rightConstant, TokenKind op, bool apply, bool convertLhs);
 
 const Ident *parseQualIdent         (Umka *umka);
-void parseDesignatorList            (Umka *umka, const Type **type, Const *constant, bool *isVar, bool *isCall, bool *isCompLit);
+void parseDesignatorList            (Umka *umka, const Type **type, Const *constant, bool *isVar, bool *isCall, bool *isCompLit, bool *isExitCall);
 void parseExpr                      (Umka *umka, const Type **type, Const *constant);
 void parseExprList                  (Umka *umka, const Type **type, Const *constant);
 
