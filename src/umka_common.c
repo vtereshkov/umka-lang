@@ -512,6 +512,7 @@ void blocksInit(Blocks *blocks, Error *error)
     blocks->numBlocks = 0;
     blocks->top = -1;
     blocks->module = -1;
+    blocks->deferredFnBlocks = NULL;
     blocks->error = error;
 
     blocksEnter(blocks);

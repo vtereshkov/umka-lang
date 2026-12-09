@@ -478,6 +478,8 @@ As an exception, a type may be declared after using it, but before the end of th
 * A map item type 
 * A function parameter type or returned value type
 
+As another exception, all identifiers declared in the module scope may be used in any function block of the same module, regardless of where they are declared, since function blocks are compiled after all module-scope declarations.
+
 No identifier may be declared twice in the same block, except for redeclarations allowed in multi-value short variable declarations.
 
 Syntax:
@@ -490,7 +492,7 @@ decl  = typeDecl | constDecl | varDecl | fnDecl.
 ### Scopes
 
 * Universe scope. All built-in identifiers implicitly belong to the universe scope. They are valid throughout the program.
-* Module scope. Identifiers declared outside any function body belong to the module scope. They are valid from the point of declaration to the end of the module. If the declared identifiers are marked as exported and the module in which they are declared is imported from some other module, the identifiers are also valid in that other module, if qualified with the module name. Non-constant expressions are not allowed in declarations belonging to the module scope.
+* Module scope. Identifiers declared outside any function body belong to the module scope. They are valid from the point of declaration to the end of the module, and in all function blocks of the module. If the declared identifiers are marked as exported and the module in which they are declared is imported from some other module, the identifiers are also valid in that other module, if qualified with the module name. Non-constant expressions are not allowed in declarations belonging to the module scope.
 * Block scope. Identifiers declared within a function body belong to the block scope. They are valid from the point of declaration to the end of the block, including all the nested blocks, except that a variable belonging to the block scope is not valid within the nested function blocks. A declaration can be shadowed by a declaration of the same name in a nested block.
 
 Declaration export syntax:

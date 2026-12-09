@@ -479,6 +479,13 @@ void genPushIntConst(CodeGen *gen, int64_t intVal)
 }
 
 
+void genPushFnConst(CodeGen *gen, int64_t entry)
+{
+    const Instruction instr = {.opcode = OP_PUSH, .typeKind = TYPE_FN, .operand.intVal = entry};
+    genAddInstr(gen, &instr);
+}
+
+
 void genPushUIntConst(CodeGen *gen, uint64_t uintVal)
 {
     const Instruction instr = {.opcode = OP_PUSH, .typeKind = TYPE_UINT, .operand.uintVal = uintVal};
@@ -1014,6 +1021,17 @@ void genLeaveFrameFixup(CodeGen *gen, const StackFrameLayout *layout)
 void genEntryPoint(CodeGen *gen, int start)
 {
     genGoFromTo(gen, start, gen->ip);
+}
+
+
+void genBypassEntryPoints(CodeGen *gen)
+{
+    for (int i = 0; i < gen->ip; i++)
+    {
+        Instruction *instr = &gen->code[i];
+        if ((instr->opcode == OP_CALL || (instr->opcode == OP_PUSH && instr->typeKind == TYPE_FN)) && gen->code[instr->operand.intVal].opcode == OP_GOTO)
+            instr->operand.intVal = gen->code[instr->operand.intVal].operand.intVal;
+    }
 }
 
 

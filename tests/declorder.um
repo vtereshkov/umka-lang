@@ -1,0 +1,75 @@
+// Functions, methods and global variables used in function blocks before their declarations
+
+import "std.um"
+
+type Shape = interface {
+	area(): real
+}
+
+type Square = struct {
+	side: real
+}
+
+fn test*() {
+	printf("%v %v %v %v\n", twice(21), isEven(10), total([]Shape{&Square{3}, &Circle{1}}), limit)
+	sq := Square{2}
+	printf("%v %v %v\n", sq.area(), describe(&sq), prototyped())
+}
+
+fn twice(x: int): int {
+	return 2 * x
+}
+
+// Mutual recursion
+fn isEven(n: int): bool {
+	return n == 0 || isOdd(n - 1)
+}
+
+fn isOdd(n: int): bool {
+	return n != 0 && isEven(n - 1)
+}
+
+// An interface satisfied by methods declared below
+fn total(shapes: []Shape): real {
+	sum := 0.0
+	for _, s in shapes {
+		sum += s.area()
+	}
+	return sum
+}
+
+// A closure calling a function declared below
+fn describe(s: Shape): str {
+	f := fn (x: real): str {return sprintf("%.2f", scaled(x))}
+	return f(s.area())
+}
+
+fn (s: ^Square) area(): real {
+	return s.side * s.side
+}
+
+type Circle = struct {
+	r: real
+}
+
+fn (c: ^Circle) area(): real {
+	return std::pi * c.r * c.r
+}
+
+fn scaled(x: real): real {
+	return x * factor
+}
+
+// Explicit prototypes still work
+fn prototyped(): str
+
+fn prototyped(): str {
+	return "prototyped"
+}
+
+const factor = 10.0
+var limit: int = 7
+
+fn main() {
+	test()
+}

@@ -348,7 +348,7 @@ Error: Empty string (code -2) from "foo":
     foo: (5)
     fooTest: (11)
     test: (25)
-    main: (81)
+    main: (82)
 9
 
 
@@ -843,6 +843,12 @@ true true
         }
     }
 }
+
+
+>>> Declaration order
+
+42 true 12.1416 7
+4 "40.00" "prototyped"
 
 
 >>> Sorting

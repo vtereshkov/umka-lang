@@ -1276,12 +1276,6 @@ void parseFnBlock(Umka *umka, Ident *fn, const Type *upvaluesStructType)
     else
         umka->lex.debug->fnName = "<unknown>";
 
-    if (fn->prototypeOffset >= 0)
-    {
-        genEntryPoint(&umka->gen, fn->prototypeOffset);
-        fn->prototypeOffset = -1;
-    }
-
     genEnterFrameStub(&umka->gen);
 
     // Formal parameters

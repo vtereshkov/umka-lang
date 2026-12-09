@@ -751,6 +751,66 @@ void parseShortVarDecl(Umka *umka)
 }
 
 
+typedef struct tagDeferredFnBlock
+{
+    Ident *fn;
+    Lexer lex;
+    struct tagDeferredFnBlock *next;
+} DeferredFnBlock;
+
+
+// Function blocks are compiled after all module-scope declarations, so that they can use any of them
+static void deferFnBlock(Umka *umka, Ident *fn)
+{
+    if (fn->prototypeOffset >= 0)
+    {
+        fn->offset = fn->prototypeOffset;
+        fn->prototypeOffset = -1;
+    }
+    else
+        genNop(&umka->gen);
+
+    DeferredFnBlock *block = storageAdd(&umka->storage, sizeof(DeferredFnBlock));
+    *block = (DeferredFnBlock){.fn = fn, .lex = umka->lex, .next = umka->blocks.deferredFnBlocks};
+    umka->blocks.deferredFnBlocks = block;
+
+    int depth = 0;
+    do
+    {
+        if (umka->lex.tok.kind == TOK_LBRACE)
+            depth++;
+        else if (umka->lex.tok.kind == TOK_RBRACE)
+            depth--;
+        else if (umka->lex.tok.kind == TOK_EOF)
+            lexCheck(&umka->lex, TOK_RBRACE);
+
+        lexNext(&umka->lex);
+    } while (depth > 0);
+}
+
+
+static void parseDeferredFnBlocks(Umka *umka)
+{
+    const Lexer endLex = umka->lex;
+
+    while (umka->blocks.deferredFnBlocks)
+    {
+        DeferredFnBlock *block = umka->blocks.deferredFnBlocks;
+
+        umka->lex = block->lex;
+        umka->debug.line = umka->lex.tok.line;
+        genEntryPoint(&umka->gen, block->fn->offset);
+        block->fn->offset = umka->gen.ip;
+        parseFnBlock(umka, block->fn, NULL);
+
+        umka->blocks.deferredFnBlocks = block->next;
+        storageRemove(&umka->storage, block);
+    }
+
+    umka->lex = endLex;
+}
+
+
 // fnDecl = "fn" [rcvSignature] ident exportMark signature [block].
 static void parseFnDecl(Umka *umka)
 {
@@ -782,7 +842,7 @@ static void parseFnDecl(Umka *umka)
     Ident *fn = identAddConst(&umka->idents, &umka->modules, &umka->blocks, name, fnType, exported, constant);
 
     if (umka->lex.tok.kind == TOK_LBRACE)
-        parseFnBlock(umka, fn, NULL);
+        deferFnBlock(umka, fn);
     else
         parseFnPrototype(umka, fn);
 }
@@ -933,6 +993,7 @@ static int parseModule(Umka *umka)
         lexEat(&umka->lex, TOK_SEMICOLON);
     }
     parseDecls(umka);
+    parseDeferredFnBlocks(umka);
     doResolveExtern(umka);
 
     umka->modules.module[umka->blocks.module]->isCompiled = true;
@@ -947,6 +1008,7 @@ void parseProgram(Umka *umka)
 
     lexNext(&umka->lex);
     const int mainModule = parseModule(umka);
+    genBypassEntryPoints(&umka->gen);
 
     const Ident *mainIdent = identFind(&umka->idents, &umka->modules, &umka->blocks, mainModule, "main", NULL, false);
     if (mainIdent)

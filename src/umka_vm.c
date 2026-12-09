@@ -3992,6 +3992,8 @@ int vmAsm(int ip, const Instruction *code, const DebugInfo *debugPerInstr, const
                 chars += snprintf(nonnull(buf, chars), sizeLeft(buf, size, chars), " %s", identSpellingByPtr(idents, instr->operand.ptrVal, varBuf));
             else if (instr->typeKind == TYPE_REAL)
                 chars += snprintf(nonnull(buf, chars), sizeLeft(buf, size, chars), " %lg", instr->operand.realVal);
+            else if (instr->typeKind == TYPE_FN)
+                chars += snprintf(nonnull(buf, chars), sizeLeft(buf, size, chars), " %s (%lld)", debugPerInstr[instr->operand.intVal].fnName, (long long int)instr->operand.intVal);
             else
                 chars += snprintf(nonnull(buf, chars), sizeLeft(buf, size, chars), " %lld", (long long int)instr->operand.intVal);
             break;

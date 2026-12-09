@@ -149,6 +149,7 @@ typedef struct
     BlockStackSlot item[MAX_BLOCK_NESTING];
     int numBlocks, top;
     int module;
+    struct tagDeferredFnBlock *deferredFnBlocks;
     Error *error;
 } Blocks;
 

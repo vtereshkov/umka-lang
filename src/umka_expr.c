@@ -16,8 +16,10 @@ static void doPushConst(Umka *umka, const Type *type, const Const *constant)
 {
     if (type->kind == TYPE_UINT)
         genPushUIntConst(&umka->gen, constant->uintVal);
-    else if (typeOrdinal(type) || type->kind == TYPE_FN)
+    else if (typeOrdinal(type))
         genPushIntConst(&umka->gen, constant->intVal);
+    else if (type->kind == TYPE_FN)
+        genPushFnConst(&umka->gen, constant->intVal);
     else if (typeReal(type))
         genPushRealConst(&umka->gen, constant->realVal);
     else if (type->kind == TYPE_PTR || type->kind == TYPE_STR || type->kind == TYPE_FIBER || typeStructured(type))
@@ -333,7 +335,7 @@ static void doPtrToInterfaceConv(Umka *umka, const Type *dest, const Type **src,
                     umka->error.handler(umka->error.context, "Cannot convert %s to %s: method %s has incompatible signature", typeSpelling(&umka->types, *src, srcBuf), typeSpelling(&umka->types, dest, destBuf), name);
                 }
 
-                genPushIntConst(&umka->gen, srcMethod->offset);                 // Push src value
+                genPushFnConst(&umka->gen, srcMethod->offset);                  // Push src value
             }
 
             genPushLocalPtr(&umka->gen, destOffset + dest->field[i]->offset);   // Push dest.method pointer

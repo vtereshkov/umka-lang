@@ -35,6 +35,7 @@ void genInit(CodeGen *gen, Storage *storage, DebugInfo *debug, Error *error);
 void genNop(CodeGen *gen);
 
 void genPushIntConst    (CodeGen *gen, int64_t intVal);
+void genPushFnConst     (CodeGen *gen, int64_t entry);
 void genPushUIntConst   (CodeGen *gen, uint64_t uintVal);
 void genPushRealConst   (CodeGen *gen, double realVal);
 void genPushGlobalPtr   (CodeGen *gen, void *ptrVal);
@@ -116,6 +117,7 @@ void genEnterFrameStub (CodeGen *gen);
 void genLeaveFrameFixup(CodeGen *gen, const StackFrameLayout *layout);
 
 void genEntryPoint(CodeGen *gen, int start);
+void genBypassEntryPoints(CodeGen *gen);
 
 int  genTryRemoveImmediateEntryPoint(CodeGen *gen);
 
