@@ -643,10 +643,10 @@ The method receiver type should be a pointer to any declared type, except interf
 Syntax:
 
 ```
-fnDecl       = "fn" [rcvSignature] ident exportMark signature (fnBlock | fnPrototype).
+fnDecl       = fnPrototype [fnBlock].
+fnPrototype  = "fn" [rcvSignature] ident exportMark signature.
 rcvSignature = "(" ident ":" type ")".
 fnBlock      = block.
-fnPrototype  = .
 ```
 
 Examples:
@@ -1528,7 +1528,8 @@ varDecl             = fullVarDecl | shortVarDecl.
 fullVarDecl         = "var" (varDeclItem | "(" {varDeclItem ";"} ")").
 varDeclItem         = typedIdentList ["=" exprList].
 shortVarDecl        = declAssignmentStmt.
-fnDecl              = "fn" [rcvSignature] ident exportMark signature [block].
+fnDecl              = fnPrototype [fnBlock].
+fnPrototype         = "fn" [rcvSignature] ident exportMark signature.
 rcvSignature        = "(" ident ":" type ")".
 signature           = "(" [typedParamList ["=" expr] {"," typedParamList ["=" expr]}] ")" 
                       [":" (type | "(" type {"," type} ")")].
@@ -1549,7 +1550,6 @@ interfaceType       = "interface" "{" {(ident signature | qualIdent) ";"} "}".
 closureType         = "fn" signature.
 block               = "{" stmtList "}".
 fnBlock             = block.
-fnPrototype         = .
 stmtList            = stmt {";" stmt}.
 stmt                = decl | block | simpleStmt | ifStmt | switchStmt | forStmt |
                       breakStmt | continueStmt | returnStmt.

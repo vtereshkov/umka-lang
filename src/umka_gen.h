@@ -117,7 +117,8 @@ void genEnterFrameStub (CodeGen *gen);
 void genLeaveFrameFixup(CodeGen *gen, const StackFrameLayout *layout);
 
 void genEntryPoint(CodeGen *gen, int start);
-void genBypassEntryPoints(CodeGen *gen);
+
+void genBypassPrototypeEntryPoints(CodeGen *gen);
 
 int  genTryRemoveImmediateEntryPoint(CodeGen *gen);
 

@@ -1024,7 +1024,7 @@ void genEntryPoint(CodeGen *gen, int start)
 }
 
 
-void genBypassEntryPoints(CodeGen *gen)
+void genBypassPrototypeEntryPoints(CodeGen *gen)
 {
     for (int i = 0; i < gen->ip; i++)
     {

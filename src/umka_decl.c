@@ -751,68 +751,8 @@ void parseShortVarDecl(Umka *umka)
 }
 
 
-typedef struct tagDeferredFnBlock
-{
-    Ident *fn;
-    Lexer lex;
-    struct tagDeferredFnBlock *next;
-} DeferredFnBlock;
-
-
-// Function blocks are compiled after all module-scope declarations, so that they can use any of them
-static void deferFnBlock(Umka *umka, Ident *fn)
-{
-    if (fn->prototypeOffset >= 0)
-    {
-        fn->offset = fn->prototypeOffset;
-        fn->prototypeOffset = -1;
-    }
-    else
-        genNop(&umka->gen);
-
-    DeferredFnBlock *block = storageAdd(&umka->storage, sizeof(DeferredFnBlock));
-    *block = (DeferredFnBlock){.fn = fn, .lex = umka->lex, .next = umka->blocks.deferredFnBlocks};
-    umka->blocks.deferredFnBlocks = block;
-
-    int depth = 0;
-    do
-    {
-        if (umka->lex.tok.kind == TOK_LBRACE)
-            depth++;
-        else if (umka->lex.tok.kind == TOK_RBRACE)
-            depth--;
-        else if (umka->lex.tok.kind == TOK_EOF)
-            lexCheck(&umka->lex, TOK_RBRACE);
-
-        lexNext(&umka->lex);
-    } while (depth > 0);
-}
-
-
-static void parseDeferredFnBlocks(Umka *umka)
-{
-    const Lexer endLex = umka->lex;
-
-    while (umka->blocks.deferredFnBlocks)
-    {
-        DeferredFnBlock *block = umka->blocks.deferredFnBlocks;
-
-        umka->lex = block->lex;
-        umka->debug.line = umka->lex.tok.line;
-        genEntryPoint(&umka->gen, block->fn->offset);
-        block->fn->offset = umka->gen.ip;
-        parseFnBlock(umka, block->fn, NULL);
-
-        umka->blocks.deferredFnBlocks = block->next;
-        storageRemove(&umka->storage, block);
-    }
-
-    umka->lex = endLex;
-}
-
-
-// fnDecl = "fn" [rcvSignature] ident exportMark signature [block].
-static void parseFnDecl(Umka *umka)
+// fnPrototype = "fn" [rcvSignature] ident exportMark signature.
+static Ident *parseFnPrototype(Umka *umka)
 {
     lexEat(&umka->lex, TOK_FN);
     Type *fnType = typeAdd(&umka->types, &umka->blocks, TYPE_FN);
@@ -841,10 +781,52 @@ static void parseFnDecl(Umka *umka)
     Const constant = {.intVal = umka->gen.ip};
     Ident *fn = identAddConst(&umka->idents, &umka->modules, &umka->blocks, name, fnType, exported, constant);
 
+    if (fn->prototypeOffset < 0)
+    {
+        fn->prototypeOffset = fn->offset;
+        genNop(&umka->gen);
+    }
+    fn->offset = fn->prototypeOffset;
+
+    return fn;
+}
+
+
+typedef struct tagDeferredFnBlock
+{
+    Ident *fn;
+    Lexer lex;
+    struct tagDeferredFnBlock *next;
+} DeferredFnBlock;
+
+
+// fnDecl = fnPrototype [fnBlock].
+static void parseFnDecl(Umka *umka)
+{
+    Ident *fn = parseFnPrototype(umka);
+
+    // [fnBlock] - defer parsing
     if (umka->lex.tok.kind == TOK_LBRACE)
-        deferFnBlock(umka, fn);
-    else
-        parseFnPrototype(umka, fn);
+    {
+        fn->prototypeOffset = -1;
+
+        DeferredFnBlock *deferredBlock = storageAdd(&umka->storage, sizeof(DeferredFnBlock));
+        *deferredBlock = (DeferredFnBlock){.fn = fn, .lex = umka->lex, .next = umka->blocks.deferredFnBlocks};
+        umka->blocks.deferredFnBlocks = deferredBlock;
+
+        int depth = 0;
+        do
+        {
+            if (umka->lex.tok.kind == TOK_LBRACE)
+                depth++;
+            else if (umka->lex.tok.kind == TOK_RBRACE)
+                depth--;
+            else if (umka->lex.tok.kind == TOK_EOF)
+                lexCheck(&umka->lex, TOK_RBRACE);
+
+            lexNext(&umka->lex);
+        } while (depth > 0);
+    }
 }
 
 
@@ -982,6 +964,30 @@ static void parseImport(Umka *umka)
 }
 
 
+static void parseDeferredFnBlocks(Umka *umka)
+{
+    const Lexer endLex = umka->lex;
+
+    while (umka->blocks.deferredFnBlocks)
+    {
+        DeferredFnBlock *deferredBlock = umka->blocks.deferredFnBlocks;
+
+        umka->lex = deferredBlock->lex;
+        umka->debug.line = umka->lex.tok.line;
+
+        genEntryPoint(&umka->gen, deferredBlock->fn->offset);
+
+        deferredBlock->fn->offset = umka->gen.ip;
+        parseFnBlock(umka, deferredBlock->fn, NULL);
+
+        umka->blocks.deferredFnBlocks = deferredBlock->next;
+        storageRemove(&umka->storage, deferredBlock);
+    }
+
+    umka->lex = endLex;
+}
+
+
 // module = [import ";"] decls.
 static int parseModule(Umka *umka)
 {
@@ -1008,7 +1014,7 @@ void parseProgram(Umka *umka)
 
     lexNext(&umka->lex);
     const int mainModule = parseModule(umka);
-    genBypassEntryPoints(&umka->gen);
+    genBypassPrototypeEntryPoints(&umka->gen);
 
     const Ident *mainIdent = identFind(&umka->idents, &umka->modules, &umka->blocks, mainModule, "main", NULL, false);
     if (mainIdent)

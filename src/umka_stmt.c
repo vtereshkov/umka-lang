@@ -1355,12 +1355,3 @@ void parseFnBlock(Umka *umka, Ident *fn, const Type *upvaluesStructType)
     if (!isTerminating && fn->type->sig->resultType->kind != TYPE_VOID)
         umka->error.handler(umka->error.context, "Function must return a value");
 }
-
-
-// fnPrototype = .
-void parseFnPrototype(Umka *umka, Ident *fn)
-{
-    fn->prototypeOffset = fn->offset;
-    genNop(&umka->gen);
-}
-

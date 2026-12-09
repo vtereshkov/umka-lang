@@ -11,7 +11,6 @@ void parseAssignmentStmt(Umka *umka, const Type *type, Const *varPtrConstList);
 void parseDeclAssignmentStmt(Umka *umka, IdentName *names, const bool *exported, int num, bool constExpr);
 
 void parseFnBlock(Umka *umka, Ident *fn, const Type *upvaluesStructType);
-void parseFnPrototype(Umka *umka, Ident *fn);
 
 
 #endif // UMKA_STMT_H_INCLUDED
