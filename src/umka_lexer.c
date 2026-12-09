@@ -267,7 +267,8 @@ static void lexMultiLineComment(Lexer *lex)
             if (ch == '/')
                 break;
         }
-        ch = lexChar(lex);
+        else
+            ch = lexChar(lex);
     }
 
     if (!ch)
