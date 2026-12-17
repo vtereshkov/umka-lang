@@ -197,6 +197,7 @@ typedef struct tagFiber
     struct tagVM *vm;
     bool alive;
     bool fileSystemEnabled;
+    int id;
 } Fiber;
 
 
@@ -209,6 +210,7 @@ typedef struct tagVM
     HeapPages pages;
     UmkaHookFunc hooks[UMKA_NUM_HOOKS];
     int callNesting;
+    int lastFiberId;
     Storage *storage;
     Error *error;
 } VM;

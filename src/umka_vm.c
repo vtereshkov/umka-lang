@@ -795,7 +795,7 @@ static FORCE_INLINE void doHook(Fiber *fiber, const UmkaHookFunc *hooks, UmkaHoo
         return;
 
     const DebugInfo *debug = &fiber->debugPerInstr[fiber->ip];
-    hooks[event](debug->fileName, debug->fnName, debug->line);
+    hooks[event](debug->fileName, debug->fnName, fiber->id);
 }
 
 
@@ -1575,6 +1575,7 @@ static FORCE_INLINE Fiber *doAllocFiber(Fiber *parent, const Closure *childClosu
     child->top = child->base = child->stack + child->stackSize - 1;
 
     child->parent = parent;
+    child->id = ++parent->vm->lastFiberId;
 
     // Push upvalues
     child->top -= sizeof(Interface) / sizeof(Slot);
@@ -3870,8 +3871,11 @@ static void vmLoop(VM *vm)
                 if (!fiber->alive)
                     goto end;
 
-                if (newFiber)
+                if (newFiber && newFiber != fiber)
+                {
                     fiber = vm->fiber = newFiber;
+                    doHook(fiber, hooks, UMKA_HOOK_RESUME);
+                }
 
                 break;
             }
@@ -3881,7 +3885,10 @@ static void vmLoop(VM *vm)
                 doReturn(fiber, &newFiber);
 
                 if (newFiber)
+                {
                     fiber = vm->fiber = newFiber;
+                    doHook(fiber, hooks, UMKA_HOOK_RESUME);
+                }
 
                 if (!fiber->alive || fiber->ip == RETURN_FROM_VM)
                     goto end;

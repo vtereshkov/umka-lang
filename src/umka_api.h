@@ -60,12 +60,13 @@ typedef enum
 {
     UMKA_HOOK_CALL,
     UMKA_HOOK_RETURN,
+    UMKA_HOOK_RESUME,
 
     UMKA_NUM_HOOKS
 } UmkaHookEvent;
 
 
-typedef void (*UmkaHookFunc)(const char *fileName, const char *funcName, int line);
+typedef void (*UmkaHookFunc)(const char *fileName, const char *funcName, int fiberId);
 
 
 typedef struct tagType UmkaType;

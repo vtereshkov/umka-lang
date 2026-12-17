@@ -347,14 +347,15 @@ typedef enum
 {
     UMKA_HOOK_CALL,
     UMKA_HOOK_RETURN,
+    UMKA_HOOK_RESUME,
 
     UMKA_NUM_HOOKS
 } UmkaHookEvent;
 ```
-Umka debug hook event kind. A `UMKA_HOOK_CALL` hook is called after calling any Umka function, `UMKA_HOOK_RETURN` before returning from any Umka function.
+Umka debug hook event kind. A `UMKA_HOOK_CALL` hook is called after calling any Umka function, `UMKA_HOOK_RETURN` before returning from any Umka function, `UMKA_HOOK_RESUME` after resuming a fiber, either by `resume()` or by returning from a child fiber's function (the hook receives the resumed fiber and the function in which it continues).
 
 ```
-typedef void (*UmkaHookFunc)(const char *fileName, const char *funcName, int line);
+typedef void (*UmkaHookFunc)(const char *fileName, const char *funcName, int fiberId);
 ```
 Umka debug hook function. A callback that is called each time a hook event occurs.
 
@@ -362,7 +363,7 @@ Parameters:
 
 * `fileName`: Source file in which the event occurred
 * `funcName`: Function in which the event occurred
-* `line`: Source file line at which the event occurred
+* `fiberId`: Fiber in which the event occurred: 0 for the main fiber, a unique positive number for any other fiber
 
 ### Functions
 
