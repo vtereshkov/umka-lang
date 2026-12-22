@@ -81,6 +81,42 @@ fn main() {
     s[0] = 'x'
 }`},
 
+    {.compileError, "Only identifiers are allowed on the left side of :=", `
+fn foo(): (int, bool) {return 42, true}
+fn main() {
+    b := [2]int{5, 7}
+    b[0], flag := foo()
+}`},
+
+    {.compileError, "Only identifiers are allowed on the left side of :=", `
+fn foo(): (int, bool) {return 42, true}
+fn main() {
+    b := [2]int{5, 7}
+    flag, b[0] := foo()
+}`},
+
+    {.compileError, "Only identifiers are allowed on the left side of :=", `
+fn main() {
+    b := [2]int{5, 7}
+    b[0] := 9
+}`},
+
+    {.compileError, "Unknown identifier flag", `
+fn foo(): (int, bool) {return 42, true}
+fn main() {
+    b := [2]int{5, 7}
+    b[0], flag = foo()
+}`},
+
+    {.noError, "", `
+fn foo(): (int, bool) {return 42, true}
+fn main() {
+    b := [2]int{5, 7}
+    flag := false
+    b[fn (): int {i := 1; return i}()], flag = foo()
+    b[0], b[1] = b[1], b[0]
+}`},
+
     {.compileError, "Constant must be ordinal, or real, or string, or closure", `
 const c = []int{1}
 fn main() {}`},

@@ -419,6 +419,9 @@ static void parseSimpleStmt(Umka *umka, bool *isTerminating)
 
         TokenKind op = umka->lex.tok.kind;
 
+        if (op == TOK_COLONEQ)
+            umka->error.handler(umka->error.context, "Only identifiers are allowed on the left side of :=");
+
         if (typeExprListStruct(type) && !isCall && op != TOK_EQ)
             umka->error.handler(umka->error.context, "List assignment expected");
 
