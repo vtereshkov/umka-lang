@@ -2559,13 +2559,58 @@ static void parseDesignator(Umka *umka, const Type **type, Const *constant, bool
 }
 
 
+static bool doListDeclLookahead(Umka *umka)
+{
+    // Any tokens up to the end of the left side, then ":="
+    Lexer lookaheadLex = umka->lex;
+    int nesting = 0;
+
+    while (1)
+    {
+        const TokenKind kind = lookaheadLex.tok.kind;
+
+        if (kind == TOK_LPAR || kind == TOK_LBRACKET || kind == TOK_LBRACE)
+            nesting++;
+        else if (kind == TOK_RPAR || kind == TOK_RBRACKET || kind == TOK_RBRACE)
+            nesting--;
+
+        if (kind == TOK_EOF || nesting < 0)
+            return false;
+
+        if (nesting == 0 && (kind == TOK_COLONEQ || kind == TOK_EQ || kind == TOK_SEMICOLON || kind == TOK_IMPLICIT_SEMICOLON))
+            return kind == TOK_COLONEQ;
+
+        lexNext(&lookaheadLex);
+    }
+}
+
+
+static void doAssertNotListDecl(Umka *umka)
+{
+    // New variables in the list would otherwise be reported as unknown identifiers
+    if (doListDeclLookahead(umka))
+        umka->error.handler(umka->error.context, "Only identifiers are allowed on the left side of :=");
+}
+
+
 // designatorList = designator {"," designator}.
 void parseDesignatorList(Umka *umka, const Type **type, Const *constant, bool *isVar, bool *isCall, bool *isCompLit, bool *isExitCall)
 {
+    if (umka->lex.tok.kind == TOK_IDENT)
+    {
+        Lexer lookaheadLex = umka->lex;
+        lexNext(&lookaheadLex);
+
+        if (lookaheadLex.tok.kind == TOK_COMMA)
+            doAssertNotListDecl(umka);
+    }
+
     parseDesignator(umka, type, constant, isVar, isCall, isCompLit, isExitCall, NULL);
 
     if (umka->lex.tok.kind == TOK_COMMA && (*isVar) && !(*isCall) && !(*isCompLit))
     {
+        doAssertNotListDecl(umka);
+
         // Designator list (types formally encoded as structure field types - not a real structure)
         if (constant)
             umka->error.handler(umka->error.context, "Designator lists are not allowed for constants");
