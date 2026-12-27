@@ -14,6 +14,10 @@
 #include "umka_runtime.h"
 #include "umka_runtime_src.h"
 
+#ifdef UMKA_OPENCL
+    void openclInit(Umka *umka);     // Implemented outside the core
+#endif
+
 
 static void compilerSetAPI(Umka *umka)
 {
@@ -264,6 +268,10 @@ void compilerInit(Umka *umka, const char *fileName, const char *sourceString, in
         const bool runtimeModuleTrusted = strcmp(runtimeModuleNames[i], "std.um") == 0;
         moduleAddSource(&umka->modules, runtimeModulePath, runtimeModuleSources[i], runtimeModuleTrusted);
     }
+
+#ifdef UMKA_OPENCL
+    openclInit(umka);
+#endif
 }
 
 

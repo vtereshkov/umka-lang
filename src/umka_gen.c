@@ -818,6 +818,9 @@ void genHalt(CodeGen *gen)
 
 static void genSavePos(CodeGen *gen)
 {
+    if (gen->top >= MAX_BLOCK_NESTING - 1)
+        gen->error->handler(gen->error->context, "Too many case values or nested conditions");
+
     genUpdateLastJump(gen, gen->ip);
     gen->stack[++gen->top] = gen->ip;
 }

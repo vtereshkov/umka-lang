@@ -1,6 +1,6 @@
 {
     "name": "umka",
-    "version": "v2.0",
+    "version": "v2.1",
     "author": "Vasiliy Tereshkov <vtereshkov@mail.ru>",
     "license": "BSD-2",
     "description": "The Umka programming language",

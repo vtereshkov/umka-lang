@@ -3185,21 +3185,22 @@ static FORCE_INLINE void doUnary(Fiber *fiber, Error *error)
         switch (op)
         {
             case TOK_PLUS:       break;
-            case TOK_MINUS:      slot->intVal = -slot->intVal; break;
+            case TOK_MINUS:      slot->uintVal = -slot->uintVal; break;
             case TOK_NOT:        slot->intVal = !slot->intVal; break;
             case TOK_XOR:        slot->intVal = ~slot->intVal; break;
 
+            // Signed integers wrap around, as unsigned ones do
             case TOK_PLUSPLUS:
             {
                 switch (type->kind)
                 {
-                    case TYPE_INT8:   (*(int8_t   *)slot->ptrVal)++; break;
-                    case TYPE_INT16:  (*(int16_t  *)slot->ptrVal)++; break;
-                    case TYPE_INT32:  (*(int32_t  *)slot->ptrVal)++; break;
-                    case TYPE_INT:    (*(int64_t  *)slot->ptrVal)++; break;
+                    case TYPE_INT8:
                     case TYPE_UINT8:  (*(uint8_t  *)slot->ptrVal)++; break;
+                    case TYPE_INT16:
                     case TYPE_UINT16: (*(uint16_t *)slot->ptrVal)++; break;
+                    case TYPE_INT32:
                     case TYPE_UINT32: (*(uint32_t *)slot->ptrVal)++; break;
+                    case TYPE_INT:    (*(uint64_t *)slot->ptrVal)++; break;
                     
                     default:          error->runtimeHandler(error->context, ERR_RUNTIME, "Illegal type"); return;
                 }
@@ -3211,13 +3212,13 @@ static FORCE_INLINE void doUnary(Fiber *fiber, Error *error)
             {
                 switch (type->kind)
                 {
-                    case TYPE_INT8:   (*(int8_t   *)slot->ptrVal)--; break;
-                    case TYPE_INT16:  (*(int16_t  *)slot->ptrVal)--; break;
-                    case TYPE_INT32:  (*(int32_t  *)slot->ptrVal)--; break;
-                    case TYPE_INT:    (*(int64_t  *)slot->ptrVal)--; break;
+                    case TYPE_INT8:
                     case TYPE_UINT8:  (*(uint8_t  *)slot->ptrVal)--; break;
+                    case TYPE_INT16:
                     case TYPE_UINT16: (*(uint16_t *)slot->ptrVal)--; break;
+                    case TYPE_INT32:
                     case TYPE_UINT32: (*(uint32_t *)slot->ptrVal)--; break;
+                    case TYPE_INT:    (*(uint64_t *)slot->ptrVal)--; break;
                     
                     default:          error->runtimeHandler(error->context, ERR_RUNTIME, "Illegal type"); return;
                 }
@@ -3373,8 +3374,8 @@ static FORCE_INLINE void doBinary(Fiber *fiber, HeapPages *pages, Error *error)
                 break;
             }
 
-            case TOK_SHL:   lhs->uintVal <<= rhs.uintVal; break;
-            case TOK_SHR:   lhs->uintVal >>= rhs.uintVal; break;
+            case TOK_SHL:   lhs->uintVal <<= rhs.uintVal & 63; break;
+            case TOK_SHR:   lhs->uintVal >>= rhs.uintVal & 63; break;
             case TOK_AND:   lhs->uintVal &= rhs.uintVal; break;
             case TOK_OR:    lhs->uintVal |= rhs.uintVal; break;
             case TOK_XOR:   lhs->uintVal ^= rhs.uintVal; break;
@@ -3393,9 +3394,10 @@ static FORCE_INLINE void doBinary(Fiber *fiber, HeapPages *pages, Error *error)
     {
         switch (op)
         {
-            case TOK_PLUS:  lhs->intVal += rhs.intVal; break;
-            case TOK_MINUS: lhs->intVal -= rhs.intVal; break;
-            case TOK_MUL:   lhs->intVal *= rhs.intVal; break;
+            // Signed integers wrap around, as unsigned ones do
+            case TOK_PLUS:  lhs->uintVal += rhs.uintVal; break;
+            case TOK_MINUS: lhs->uintVal -= rhs.uintVal; break;
+            case TOK_MUL:   lhs->uintVal *= rhs.uintVal; break;
             case TOK_DIV:
             {
                 if (UNLIKELY(rhs.intVal == 0))
@@ -3415,8 +3417,8 @@ static FORCE_INLINE void doBinary(Fiber *fiber, HeapPages *pages, Error *error)
                 break;
             }
 
-            case TOK_SHL:   lhs->intVal <<= rhs.intVal; break;
-            case TOK_SHR:   lhs->intVal >>= rhs.intVal; break;
+            case TOK_SHL:   lhs->uintVal <<= rhs.intVal & 63; break;
+            case TOK_SHR:   lhs->intVal  >>= rhs.intVal & 63; break;
             case TOK_AND:   lhs->intVal &= rhs.intVal; break;
             case TOK_OR:    lhs->intVal |= rhs.intVal; break;
             case TOK_XOR:   lhs->intVal ^= rhs.intVal; break;
@@ -3615,6 +3617,14 @@ static FORCE_INLINE void doCallExtern(Fiber *fiber, Error *error)
 }
 
 
+static FORCE_INLINE int64_t doRealToInt(double val, Error *error)
+{
+    if (UNLIKELY(typeConvOverflow(TYPE_INT, TYPE_REAL, (Const){.realVal = val})))
+        error->runtimeHandler(error->context, ERR_RUNTIME, "Overflow of int");
+    return (int64_t)val;
+}
+
+
 static FORCE_INLINE void doCallBuiltin(Fiber *fiber, Fiber **newFiber, HeapPages *pages, Error *error)
 {
     // Preserve instruction pointer, in case any of the standard calls end up calling Umka again
@@ -3644,10 +3654,10 @@ static FORCE_INLINE void doCallBuiltin(Fiber *fiber, Fiber **newFiber, HeapPages
                 (fiber->top + depth)->realVal = (fiber->top + depth)->intVal;
             break;
         }
-        case BUILTIN_ROUND:         fiber->top->intVal = (int64_t)round(fiber->top->realVal); break;
-        case BUILTIN_TRUNC:         fiber->top->intVal = (int64_t)trunc(fiber->top->realVal); break;
-        case BUILTIN_CEIL:          fiber->top->intVal = (int64_t)ceil (fiber->top->realVal); break;
-        case BUILTIN_FLOOR:         fiber->top->intVal = (int64_t)floor(fiber->top->realVal); break;
+        case BUILTIN_ROUND:         fiber->top->intVal = doRealToInt(round(fiber->top->realVal), error); break;
+        case BUILTIN_TRUNC:         fiber->top->intVal = doRealToInt(trunc(fiber->top->realVal), error); break;
+        case BUILTIN_CEIL:          fiber->top->intVal = doRealToInt(ceil (fiber->top->realVal), error); break;
+        case BUILTIN_FLOOR:         fiber->top->intVal = doRealToInt(floor(fiber->top->realVal), error); break;
         case BUILTIN_ABS:
         {
             if (UNLIKELY(fiber->top->intVal == LLONG_MIN))

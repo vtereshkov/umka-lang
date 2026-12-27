@@ -349,6 +349,7 @@ static inline bool typeConvOverflow(TypeKind destTypeKind, TypeKind srcTypeKind,
 {
     const bool fromVeryBigUInt = val.intVal < 0 && srcTypeKind == TYPE_UINT;
     const bool fromNegativeInt = val.intVal < 0 && typeKindSigned(srcTypeKind);
+    const bool fromVeryBigReal = typeKindReal(srcTypeKind) && !(val.realVal >= -9223372036854775808.0 && val.realVal < 9223372036854775808.0);
 
     switch (destTypeKind)
     {
@@ -356,7 +357,7 @@ static inline bool typeConvOverflow(TypeKind destTypeKind, TypeKind srcTypeKind,
         case TYPE_INT8:     return val.intVal  < -128            || val.intVal  > 127        || fromVeryBigUInt;
         case TYPE_INT16:    return val.intVal  < -32768          || val.intVal  > 32767      || fromVeryBigUInt;
         case TYPE_INT32:    return val.intVal  < -2147483647 - 1 || val.intVal  > 2147483647 || fromVeryBigUInt;
-        case TYPE_INT:      return fromVeryBigUInt;
+        case TYPE_INT:      return fromVeryBigUInt || fromVeryBigReal;
         case TYPE_UINT8:    return val.intVal  < 0               || val.intVal  > 255;
         case TYPE_UINT16:   return val.intVal  < 0               || val.intVal  > 65535;
         case TYPE_UINT32:   return val.intVal  < 0               || val.intVal  > 4294967295;

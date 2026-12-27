@@ -239,7 +239,7 @@ void constUnary(const Consts *consts, Const *arg, TokenKind op, const Type *type
         switch (op)
         {
             case TOK_PLUS:  break;
-            case TOK_MINUS: arg->intVal = -arg->intVal; break;
+            case TOK_MINUS: arg->uintVal = -arg->uintVal; break;
             case TOK_NOT:   arg->intVal = !arg->intVal; break;
             case TOK_XOR:   arg->intVal = ~arg->intVal; break;
 
@@ -349,8 +349,8 @@ void constBinary(const Consts *consts, Const *lhs, const Const *rhs, TokenKind o
                 break;
             }
 
-            case TOK_SHL:   lhs->uintVal <<= rhs->uintVal; break;
-            case TOK_SHR:   lhs->uintVal >>= rhs->uintVal; break;
+            case TOK_SHL:   lhs->uintVal <<= rhs->uintVal & 63; break;
+            case TOK_SHR:   lhs->uintVal >>= rhs->uintVal & 63; break;
             case TOK_AND:   lhs->uintVal &= rhs->uintVal; break;
             case TOK_OR:    lhs->uintVal |= rhs->uintVal; break;
             case TOK_XOR:   lhs->uintVal ^= rhs->uintVal; break;
@@ -369,9 +369,10 @@ void constBinary(const Consts *consts, Const *lhs, const Const *rhs, TokenKind o
     {
         switch (op)
         {
-            case TOK_PLUS:  lhs->intVal += rhs->intVal; break;
-            case TOK_MINUS: lhs->intVal -= rhs->intVal; break;
-            case TOK_MUL:   lhs->intVal *= rhs->intVal; break;
+            // Signed integers wrap around, as unsigned ones do
+            case TOK_PLUS:  lhs->uintVal += rhs->uintVal; break;
+            case TOK_MINUS: lhs->uintVal -= rhs->uintVal; break;
+            case TOK_MUL:   lhs->uintVal *= rhs->uintVal; break;
             case TOK_DIV:
             {
                 if (rhs->intVal == 0)
@@ -391,8 +392,8 @@ void constBinary(const Consts *consts, Const *lhs, const Const *rhs, TokenKind o
                 break;
             }
 
-            case TOK_SHL:   lhs->intVal <<= rhs->intVal; break;
-            case TOK_SHR:   lhs->intVal >>= rhs->intVal; break;
+            case TOK_SHL:   lhs->uintVal <<= rhs->intVal & 63; break;
+            case TOK_SHR:   lhs->intVal  >>= rhs->intVal & 63; break;
             case TOK_AND:   lhs->intVal &= rhs->intVal; break;
             case TOK_OR:    lhs->intVal |= rhs->intVal; break;
             case TOK_XOR:   lhs->intVal ^= rhs->intVal; break;
@@ -410,6 +411,14 @@ void constBinary(const Consts *consts, Const *lhs, const Const *rhs, TokenKind o
 }
 
 
+static int64_t constRealToInt(const Consts *consts, double val)
+{
+    if (typeConvOverflow(TYPE_INT, TYPE_REAL, (Const){.realVal = val}))
+        consts->error->handler(consts->error->context, "Overflow of int");
+    return (int64_t)val;
+}
+
+
 void constCallBuiltin(const Consts *consts, Const *arg, const Const *arg2, TypeKind argTypeKind, BuiltinFunc builtinVal)
 {
     switch (builtinVal)
@@ -423,10 +432,10 @@ void constCallBuiltin(const Consts *consts, Const *arg, const Const *arg2, TypeK
                 arg->realVal = arg->intVal;
             break;
         }
-        case BUILTIN_ROUND:     arg->intVal  = (int64_t)round(arg->realVal); break;
-        case BUILTIN_TRUNC:     arg->intVal  = (int64_t)trunc(arg->realVal); break;
-        case BUILTIN_CEIL:      arg->intVal  = (int64_t)ceil (arg->realVal); break;
-        case BUILTIN_FLOOR:     arg->intVal  = (int64_t)floor(arg->realVal); break;
+        case BUILTIN_ROUND:     arg->intVal  = constRealToInt(consts, round(arg->realVal)); break;
+        case BUILTIN_TRUNC:     arg->intVal  = constRealToInt(consts, trunc(arg->realVal)); break;
+        case BUILTIN_CEIL:      arg->intVal  = constRealToInt(consts, ceil (arg->realVal)); break;
+        case BUILTIN_FLOOR:     arg->intVal  = constRealToInt(consts, floor(arg->realVal)); break;
         case BUILTIN_ABS:
         {
             if (arg->intVal == LLONG_MIN)
