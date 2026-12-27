@@ -17,8 +17,8 @@ typedef struct
 {
     Instruction *code;
     int ip, capacity;
-    int stack[MAX_BLOCK_NESTING];
-    int top;
+    int *stack;
+    int top, stackCapacity;
     int lastJump;
     int exprNesting;
     Gotos *breaks, *continues, *returns;

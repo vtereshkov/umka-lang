@@ -22,6 +22,8 @@ void genInit(CodeGen *gen, Storage *storage, DebugInfo *debug, Error *error)
     gen->capacity = 1000;
     gen->ip = 0;
     gen->code = storageAdd(gen->storage, gen->capacity * sizeof(Instruction));
+    gen->stackCapacity = MAX_BLOCK_NESTING;
+    gen->stack = storageAdd(gen->storage, gen->stackCapacity * sizeof(int));
     gen->top = -1;
     gen->lastJump = 0;
     gen->exprNesting = 0;
@@ -816,10 +818,22 @@ void genHalt(CodeGen *gen)
 
 // Compound VM instructions
 
+static void genPushPos(CodeGen *gen, int pos)
+{
+    if (gen->top + 1 >= gen->stackCapacity)
+    {
+        gen->stackCapacity *= 2;
+        gen->stack = storageRealloc(gen->storage, gen->stack, gen->stackCapacity * sizeof(int));
+    }
+
+    gen->stack[++gen->top] = pos;
+}
+
+
 static void genSavePos(CodeGen *gen)
 {
     genUpdateLastJump(gen, gen->ip);
-    gen->stack[++gen->top] = gen->ip;
+    genPushPos(gen, gen->ip);
 }
 
 
@@ -965,7 +979,7 @@ void genForPostStmtEpilog(CodeGen *gen)
     genGoto(gen, condProlog);                               // Goto condition
     genGoFromToIf(gen, condEpilog, gen->ip);                // Goto post-statement end (fixup)
 
-    gen->stack[++gen->top] = condEpilog;                    // Place to stack again
+    genPushPos(gen, condEpilog);                            // Place to stack again
 }
 
 
