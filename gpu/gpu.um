@@ -1,0 +1,20 @@
+// For standard Umka: runs kernels on the VM. Umka/OpenCL replaces this module with its own, which runs them on the GPU
+
+type Kernel* = fn (i: int)
+
+// Calls k(i) for i = 0...n-1 in parallel, so the calls must not depend on each other
+fn apply*(n: int, k: Kernel) {
+	for i := 0; i < n; i++ {
+		k(i)
+	}
+}
+
+// OpenCL C translation of k, or "" if there is none
+fn source*(k: Kernel): str {
+	return ""
+}
+
+// Device that runs kernels, or "" if they run on the VM
+fn device*(): str {
+	return ""
+}

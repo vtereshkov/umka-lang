@@ -7,7 +7,11 @@
 
 #include "umka_compiler.h"
 
-#define UMKA_VERSION    "2.1"
+#ifdef UMKA_OPENCL
+    #define UMKA_VERSION    "HPX 0.1"
+#else
+    #define UMKA_VERSION    "2.1"
+#endif
 
 
 static void compileWarning(Umka *umka, const DebugInfo *debug, const char *format, ...)
