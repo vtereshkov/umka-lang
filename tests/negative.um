@@ -1,5 +1,5 @@
 // Negative tests: programs that must fail to compile, fail at run time, or compile with warnings, and borderline programs that must not
-// Usage: umka negative.um <Umka executable>
+// Usage: umka negative.um <Umka executable> [-gpu]
 
 import "std.um"
 
@@ -774,6 +774,203 @@ fn main() {
 }`}
 }
 
+// Errors in GPU kernels, for Umka built with -gpu. Each source declares a kernel k, which runs on n items.
+// Without an OpenCL device, kernels run on the VM, and so do their run-time errors
+gpuCases := []Case{
+    // Run-time errors
+
+    {.runtimeError, "Index 13 is out of range 0...9", `
+    a := make([]real32, 10)
+    var k: gpu::Kernel = |a| { if i == 3 { a[i] = a[i + 10] } }`},
+
+    {.runtimeError, "Index -1 is out of range 0...9", `
+    a := new([]int, make([]int, 10))
+    var k: gpu::Kernel = |a| { if i == 3 { a[i - 4] = 1 } }`},
+
+    // Indices bounded by loop conditions
+    {.runtimeError, "Index 14 is out of range 0...9", `
+    a := make([]int, 10)
+    c := make([]uint8, n)
+    c[3] = 5
+    b := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a, b, c| { for j := 0; j < len(a); j++ { j = int(c[i]) + 9; b[i] += a[j] } }`},
+
+    {.runtimeError, "Index -1 is out of range 0...9", `
+    a := make([]int, 10)
+    b := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a, b| { for j := -1; j < len(a); j++ { if i == 3 { b[i] += a[j] } } }`},
+
+    {.runtimeError, "Index 5 is out of range 0...4", `
+    a := make([]int, 10)
+    c := make([]int, 5)
+    b := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a, b, c| { if i == 3 { for j := 0; j < len(a); j++ { b[i] += c[j] } } }`},
+
+    {.runtimeError, "Index 5 is out of range 0...4", `
+    a := make([]int, 5)
+    c := make([]int, 10)
+    b := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a, b, c| { if i == 3 { for j, v in c { b[i] += v + a[j] } } }`},
+
+    {.runtimeError, "Index 10 is out of range 0...9", `
+    a := make([]int, 10)
+    b := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a, b| { m := len(a); if i == 3 { m = 11 }; for j := 0; j < m; j++ { b[i] += a[j] } }`},
+
+    {.runtimeError, "Division by zero", `
+    a := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a| { a[i] = 10 / (i - 3) }`},
+
+    {.runtimeError, "Division by zero", `
+    a := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a| { a[i] = 10 % (i - 3) }`},
+
+    {.runtimeError, "Division by zero", `
+    a := new([]uint, make([]uint, n))
+    var k: gpu::Kernel = |a| { a[i] = 10 / uint(i / 3) }`},
+
+    {.runtimeError, "Division by zero", `
+    a := new([]real32, make([]real32, n))
+    var k: gpu::Kernel = |a| { a[i] = 1.0 / real32(i - 3) }`},
+
+    {.runtimeError, "Division by zero", `
+    a := new([]real, make([]real, n))
+    var k: gpu::Kernel = |a| { a[i] = 1.0 % real(i - 3) }`},
+
+    {.runtimeError, "Overflow of int", `
+    a := new([]int, make([]int, n))
+    m := -9223372036854775807 - 1
+    var k: gpu::Kernel = |a, m| { a[i] = m / (i == 3 ? -1 : 1) }`},
+
+    {.runtimeError, "Overflow of uint8", `
+    a := new([]uint8, make([]uint8, n))
+    var k: gpu::Kernel = |a| { var u: uint8 = 250; u += uint8(i); a[i] = u }`},
+
+    {.runtimeError, "Overflow of int8", `
+    a := new([]int8, make([]int8, n))
+    var k: gpu::Kernel = |a| { a[i] = int8(i * 20) }`},
+
+    {.runtimeError, "Overflow of int16", `
+    a := new([]int16, make([]int16, n))
+    var k: gpu::Kernel = |a| { a[i] = 30000 + i * 1000 }`},
+
+    {.runtimeError, "Overflow of uint32", `
+    a := new([]uint32, make([]uint32, n))
+    var k: gpu::Kernel = |a| { a[i] = 1 - i }`},
+
+    {.runtimeError, "Overflow of int", `
+    a := new([]int, make([]int, n))
+    big := 0xFFFFFFFFFFFFFFF0
+    var k: gpu::Kernel = |a, big| { a[i] = int(big + uint(i)) }`},
+
+    {.runtimeError, "Overflow of uint", `
+    a := new([]uint, make([]uint, n))
+    var k: gpu::Kernel = |a| { a[i] = uint(3 - i) }`},
+
+    {.runtimeError, "Overflow of bool", `
+    a := new([]bool, make([]bool, n))
+    var k: gpu::Kernel = |a| { a[i] = bool(i) }`},
+
+    {.runtimeError, "Overflow of char", `
+    a := new([]char, make([]char, n))
+    var k: gpu::Kernel = |a| { a[i] = char(250 + i) }`},
+
+    {.runtimeError, "Overflow of int", `
+    a := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a| { a[i] = trunc(1e18 * real(i)) }`},
+
+    {.runtimeError, "Overflow of real32", `
+    a := new([]real32, make([]real32, n))
+    var k: gpu::Kernel = |a| { a[i] = real32(1e38 * real(i)) }`},
+
+    {.runtimeError, "sqrt() domain error", `
+    a := new([]real, make([]real, n))
+    var k: gpu::Kernel = |a| { a[i] = sqrt(real(3 - i)) }`},
+
+    {.runtimeError, "log() domain error", `
+    a := new([]real, make([]real, n))
+    var k: gpu::Kernel = |a| { a[i] = log(real(3 - i)) }`},
+
+    {.runtimeError, "atan2() domain error", `
+    a := new([]real, make([]real, n))
+    var k: gpu::Kernel = |a| { a[i] = atan2(real(i - 3), 0) }`},
+
+    {.runtimeError, "abs() domain error", `
+    a := new([]int, make([]int, n))
+    m := -9223372036854775807 - 1
+    var k: gpu::Kernel = |a, m| { a[i] = abs(i == 3 ? m : i) }`},
+
+    {.runtimeError, "Dynamic array is null", `
+    var a: ^[]real32
+    var k: gpu::Kernel = |a| { if i == 3 { a[0] = 1 } }`},
+
+    {.runtimeError, "Dynamic array is null", `
+    var a: []real32
+    var k: gpu::Kernel = |a| { if i == 3 { x := a[0] } }`},
+
+    {.runtimeError, "Pointer is null", `
+    var a: ^[]real32
+    var k: gpu::Kernel = |a| { if i == 3 { x := len(a^) } }`},
+
+    // Untranslatable kernels
+
+    {.runtimeError, "Function calls are not supported", `
+    a := new([]real, make([]real, n))
+    var k: gpu::Kernel = |a| { a[i] = twice(i) }`},
+
+    {.runtimeError, "Built-in function printf() is not supported", `
+    a := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a| { if i > n { printf("%d\n", i) } }`},
+
+    {.runtimeError, "Global variables are not supported", `
+    a := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a| { a[i] = counter }`},
+
+    {.runtimeError, "Captured variable s of type str is not supported", `
+    a := new([]int, make([]int, n))
+    s := "abc"
+    var k: gpu::Kernel = |a, s| { a[i] = len(s) }`},
+
+    {.runtimeError, "Static arrays and strings are not supported", `
+    a := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a| { var v: [3]int; v[i % 3] = 1; a[i] = v[0] }`},
+
+    {.runtimeError, "Maps are not supported", `
+    a := new([]int, make([]int, n))
+    m := map[int]int{1: 2}
+    var k: gpu::Kernel = |a, m| { a[i] = m[1] }`},
+
+    {.runtimeError, "Assigning different dynamic arrays to a variable is not supported", `
+    a := make([]int, n)
+    b := make([]int, n)
+    var k: gpu::Kernel = |a, b| { c := a; c = b; c[i] = 1 }`},
+
+    {.runtimeError, "Captured variable p of type ^int is not supported", `
+    a := new([]int, make([]int, n))
+    p := new(int)
+    var k: gpu::Kernel = |a, p| { a[i] = p^ }`},
+
+    {.runtimeError, "Pointers are not supported", `
+    a := new([]int, make([]int, n))
+    var k: gpu::Kernel = |a| { x := i; p := &x; a[i] = p^ }`}
+}
+
+// Program that declares and runs a kernel
+fn gpuProgram(source: str): str {
+    return `import "gpu.um"
+
+const n = 16
+var counter: int
+
+fn twice(x: int): real {
+    return 2.0 * x
+}
+
+fn main() {` + source + `
+    gpu::apply(n, k)
+}`
+}
+
 fn readLines(name: str): []str {
     f, err := std::fopen(name, "rb")
     std::exitif(err)
@@ -856,8 +1053,15 @@ fn run(umka: str, c: Case): bool {
 }
 
 fn main() {
-    std::assert(std::argc() == 2, "Need the Umka executable path")
+    std::assert(std::argc() == 2 || std::argc() == 3 && std::argv(2) == "-gpu", "Need the Umka executable path, then -gpu for Umka built with -gpu")
     umka := std::argv(1)
+
+    if std::argc() == 3 {
+        for _, c in gpuCases {
+            c.source = gpuProgram(c.source)
+            cases = append(cases, c)
+        }
+    }
 
     passed := 0
     for _, c in cases {
