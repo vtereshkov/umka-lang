@@ -34,13 +34,14 @@ UMKA_LIB_STATIC  = $(BUILD_PATH)/libumka.a
 UMKA_LIB_DYNAMIC = $(BUILD_PATH)/libumka.$(LIBEXT)
 UMKA_EXE = $(BUILD_PATH)/umka
 
-CFLAGS = -s -fPIC -O3 -Wall -Wno-format-security -malign-double -fno-strict-aliasing -DUMKA_EXT_LIBS
+CFLAGS = -s -fPIC -O3 -Wall -Wno-format-security -malign-double -fno-strict-aliasing -DUMKA_EXT_LIBS $(if $(GPU),-DUMKA_OPENCL)
 STATIC_CFLAGS  = $(CFLAGS) -DUMKA_STATIC
 DYNAMIC_CFLAGS = $(CFLAGS) -DUMKA_BUILD $(DYNAMIC_CFLAGS_EXTRA)
 
-SRCS = $(filter-out src/umka.c,$(wildcard src/*.c))
-OBJS_STATIC    = $(sort $(SRCS:src/%.c=$(OBJ_PATH)/%_static.o))
-OBJS_DYNAMIC   = $(sort $(SRCS:src/%.c=$(OBJ_PATH)/%_dynamic.o))
+SRCS = $(filter-out umka.c,$(notdir $(wildcard src/*.c $(if $(GPU),gpu/*.c))))
+OBJS_STATIC    = $(sort $(SRCS:%.c=$(OBJ_PATH)/%_static.o))
+OBJS_DYNAMIC   = $(sort $(SRCS:%.c=$(OBJ_PATH)/%_dynamic.o))
+vpath %.c src gpu
 
 APIS = src/umka_api.h
 OBJS_EXE = $(OBJ_PATH)/umka_static.o
@@ -97,12 +98,12 @@ $(UMKA_EXE): $(OBJS_EXE) $(UMKA_LIB_STATIC)
 	@mkdir -p -- $(dir $@)
 	@$(CC) $(STATIC_CFLAGS) -o $(UMKA_EXE) $^ $(LDFLAGS)
 
-$(OBJ_PATH)/%_static.o: src/%.c
+$(OBJ_PATH)/%_static.o: %.c
 	@echo CC $@
 	@mkdir -p -- $(dir $@)
 	@$(CC) $(STATIC_CFLAGS) -o $@ -c $^
 
-$(OBJ_PATH)/%_dynamic.o: src/%.c
+$(OBJ_PATH)/%_dynamic.o: %.c
 	@echo CC $@
 	@mkdir -p -- $(dir $@)
 	@$(CC) $(DYNAMIC_CFLAGS) -o $@ -c $^
