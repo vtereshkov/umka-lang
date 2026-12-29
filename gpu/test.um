@@ -266,7 +266,7 @@ fn main() {
 		printf("inplace: z[999] = %v   errors = %d\n", z[999], errors)
 	}
 
-	// Items that kernels do not write are kept, even in 'real' arrays on devices without FP64
+	// Items that kernels do not write are kept, even in 'real' arrays, which kernels compute as float
 	{
 		y, z := new([]real, make([]real, n)), new([]real, make([]real, n))
 		for i := 0; i < n; i++ {

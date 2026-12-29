@@ -287,14 +287,14 @@ static bool openclIsReal(TypeKind kind)
 }
 
 
-// The VM computes with int64_t for all ordinal types except uint, and with double for all real types. Kernels compute with float for real32
+// The VM computes with int64_t for all ordinal types except uint, and with double for all real types. Kernels compute with float for both real types
 static TypeKind openclRepOf(TypeKind kind)
 {
     return (kind == TYPE_UINT || kind == TYPE_REAL32 || kind == TYPE_REAL) ? kind : TYPE_INT;
 }
 
 
-// 'real' is float on devices without FP64. 'bool' is not allowed in OpenCL buffers and arguments
+// 'real' is float. 'bool' is not allowed in OpenCL buffers and arguments
 static const char *openclCType(TypeKind kind)
 {
     switch (kind)

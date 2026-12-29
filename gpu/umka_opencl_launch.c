@@ -25,7 +25,7 @@
 typedef int32_t  cl_int;
 typedef int64_t  cl_long;
 typedef uint32_t cl_uint, cl_bool, cl_device_info, cl_program_build_info, cl_kernel_work_group_info;
-typedef uint64_t cl_device_type, cl_device_fp_config, cl_command_queue_properties, cl_mem_flags, cl_map_flags;
+typedef uint64_t cl_device_type, cl_command_queue_properties, cl_mem_flags, cl_map_flags;
 typedef intptr_t cl_context_properties;
 
 typedef struct _cl_platform_id   *cl_platform_id;
@@ -48,7 +48,6 @@ typedef struct _cl_event         *cl_event;
 #define CL_DEVICE_MAX_COMPUTE_UNITS     0x1002
 #define CL_DEVICE_MAX_CLOCK_FREQUENCY   0x100C
 #define CL_DEVICE_NAME                  0x102B
-#define CL_DEVICE_DOUBLE_FP_CONFIG      0x1032
 #define CL_DEVICE_HOST_UNIFIED_MEMORY   0x1035
 #define CL_CONTEXT_PLATFORM             0x1084
 
@@ -94,16 +93,10 @@ static const char *gpuModuleSource =
 
 
 // Run-time checks of the VM and its wrapping integer arithmetic. The first failed check is reported in the error buffer: line, kind, details.
-// Dynamic array lengths are -1 for null data and -2 for null pointers
+// Dynamic array lengths are -1 for null data and -2 for null pointers. 'real' is float, even on devices with FP64
 static const char *preamble =
-    "#ifdef UMKA_FP64\n"
-    "#pragma OPENCL EXTENSION cl_khr_fp64 : enable\n"
-    "typedef double umka_real;\n"
-    "#define UMKA_R(x) x\n"
-    "#else\n"
     "typedef float umka_real;\n"
     "#define UMKA_R(x) x##f\n"
-    "#endif\n"
     "\n"
     "enum {UMKA_ERR_INDEX = 1, UMKA_ERR_DIV, UMKA_ERR_OVERFLOW, UMKA_ERR_DOMAIN, UMKA_ERR_NULL, UMKA_ERR_PTR};\n"
     "enum {UMKA_TYPE_NONE, UMKA_TYPE_INT8, UMKA_TYPE_INT16, UMKA_TYPE_INT32, UMKA_TYPE_INT, UMKA_TYPE_UINT8, UMKA_TYPE_UINT16,\n"
@@ -350,7 +343,6 @@ static struct
     cl_device_id device;
     cl_context context;
     cl_command_queue queue;
-    bool fp64;
     char name[256];
     CL_FUNCS(CL_FUNC_PTR)
 } cl;
@@ -444,10 +436,6 @@ static bool openclDeviceInit(void)
     if (!bestPlatform)
         return false;
 
-    cl_device_fp_config fp64Config = 0;
-    cl.clGetDeviceInfo(cl.device, CL_DEVICE_DOUBLE_FP_CONFIG, sizeof(fp64Config), &fp64Config, NULL);
-    cl.fp64 = fp64Config != 0;
-
     cl.clGetDeviceInfo(cl.device, CL_DEVICE_NAME, sizeof(cl.name) - 1, cl.name, NULL);
 
     const cl_context_properties props[] = {CL_CONTEXT_PLATFORM, (cl_context_properties)bestPlatform, 0};
@@ -472,7 +460,7 @@ static void openclBuild(Umka *umka, KernelInfo *info)
 
     cl_program program = cl.clCreateProgramWithSource(cl.context, 2, sources, NULL, &err);
     if (err == CL_SUCCESS)
-        err = cl.clBuildProgram(program, 1, &cl.device, cl.fp64 ? "-D UMKA_FP64" : "", NULL, NULL);
+        err = cl.clBuildProgram(program, 1, &cl.device, "", NULL, NULL);
 
     if (err != CL_SUCCESS)
     {
@@ -504,7 +492,7 @@ typedef struct
     int64_t len;
     int itemSize;
     bool convert, read, written;
-    float *converted;           // 'real' items on devices without FP64
+    float *converted;           // 'real' items
     cl_mem mem;
 } Buffer;
 
@@ -642,7 +630,7 @@ static bool openclLaunchKernel(Umka *umka, OpenCL *opencl, int64_t n, const Clos
             j++;
 
         if (j == numBufs)
-            bufs[numBufs++] = (Buffer){.data = data, .len = len, .itemSize = capture->itemSize, .convert = capture->itemKind == TYPE_REAL && !cl.fp64};
+            bufs[numBufs++] = (Buffer){.data = data, .len = len, .itemSize = capture->itemSize, .convert = capture->itemKind == TYPE_REAL};
 
         bufs[j].read |= capture->read;
         bufs[j].written |= capture->written;
@@ -675,7 +663,7 @@ static bool openclLaunchKernel(Umka *umka, OpenCL *opencl, int64_t n, const Clos
             if (err == CL_SUCCESS)
                 err = cl.clSetKernelArg(kernel, arg++, sizeof(cl_long), &lenOfCapture[i]);
         }
-        else if (capture->itemKind == TYPE_REAL && !cl.fp64)
+        else if (capture->itemKind == TYPE_REAL)
         {
             const float converted = (float)*(const double *)field;
             err = cl.clSetKernelArg(kernel, arg++, sizeof(converted), &converted);
