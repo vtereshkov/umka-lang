@@ -1,10 +1,7 @@
-import (
-	"std.um"
-	"gpu.um"
-)
+import "gpu.um"
 
 // Kernels are ordinary closures of type gpu::Kernel = fn (i: int). Their captured variables are the kernel arguments.
-// Arrays the kernels write to are passed as pointers
+// Arrays the kernels write to are passed as pointers. Standard Umka imports the gpu.um stub from this folder and runs kernels on the VM
 
 fn sum(a, b: []real32, c: ^[]real32): gpu::Kernel {
 	return |a, b, c| {
@@ -165,22 +162,8 @@ fn maxDiffReal(x, y: []real): real {
 
 const tolerance = 1e-3	// Kernels compute reals with float, the VM with double
 
-var failed: int
-
-fn check(ok: bool, name: str) {
-	if !ok {
-		printf("FAILED: %s\n", name)
-		failed++
-	}
-}
-
-fn main() {
-	device := gpu::device()
-	if device == "" {
-		device = "none, kernels run on the VM"
-	}
-	printf("Device: %s\n\n", device)
-
+// Each kernel runs on the GPU and on the VM, writing to separate arrays. The VM results are printed, and whether the GPU ones are the same
+fn test*() {
 	const n = 1000		// Not a multiple of the work-group size
 
 	a := make([]real32, n)
@@ -192,29 +175,23 @@ fn main() {
 		x[i] = real32(i) / n
 	}
 
-	printf("%s\n", gpu::source(sum(a, b, newArray(n))))
-
-	// Each kernel runs on the GPU and on the VM, writing to separate arrays
 	{
 		cGpu, cVm := newArray(n), newArray(n)
 		gpu::apply(n, sum(a, b, cGpu))
 		onVm(n, sum(a, b, cVm))
-		printf("sum:     c[999] = %v   max |GPU - VM| = %v\n", cGpu[999], maxDiff(cGpu^, cVm^))
-		check(maxDiff(cGpu^, cVm^) < tolerance, "sum")
+		printf("sum:     c[999] = %v   GPU = VM: %v\n", cVm[999], maxDiff(cGpu^, cVm^) < tolerance)
 	}
 	{
 		yGpu, yVm := newArray(n), newArray(n)
 		gpu::apply(n, poly(2.0, 50, x, yGpu))
 		onVm(n, poly(2.0, 50, x, yVm))
-		printf("poly:    y[999] = %v   max |GPU - VM| = %v\n", yGpu[999], maxDiff(yGpu^, yVm^))
-		check(maxDiff(yGpu^, yVm^) < tolerance, "poly")
+		printf("poly:    y[999] = %v   GPU = VM: %v\n", yVm[999], maxDiff(yGpu^, yVm^) < tolerance)
 	}
 	{
 		yGpu, yVm := newArray(n, 1), newArray(n, 1)
 		gpu::apply(n, misc(1, x, yGpu))
 		onVm(n, misc(1, x, yVm))
-		printf("misc:    y[1] = %v   max |GPU - VM| = %v\n", yGpu[1], maxDiff(yGpu^, yVm^))
-		check(maxDiff(yGpu^, yVm^) < tolerance, "misc")
+		printf("misc:    y[1] = %v   GPU = VM: %v\n", yVm[1], maxDiff(yGpu^, yVm^) < tolerance)
 	}
 	{
 		k := make([]int, n)
@@ -224,8 +201,7 @@ fn main() {
 		yGpu, yVm := new([]real, make([]real, n)), new([]real, make([]real, n))
 		gpu::apply(n, roots(k, yGpu))
 		onVm(n, roots(k, yVm))
-		printf("roots:   y[999] = %v   max |GPU - VM| = %v\n", yGpu[999], maxDiffReal(yGpu^, yVm^))
-		check(maxDiffReal(yGpu^, yVm^) < tolerance, "roots")
+		printf("roots:   y[999] = %v   GPU = VM: %v\n", yVm[999], maxDiffReal(yGpu^, yVm^) < tolerance)
 	}
 
 	{
@@ -243,8 +219,7 @@ fn main() {
 				mismatches++
 			}
 		}
-		printf("ints:    out[999] = %v   mismatches = %d\n", outGpu[999], mismatches)
-		check(mismatches == 0, "ints")
+		printf("ints:    out[999] = %v   GPU = VM: %v\n", outVm[999], mismatches == 0)
 	}
 	{
 		outGpu, outVm := new([]int, make([]int, n)), new([]int, make([]int, n))
@@ -257,15 +232,13 @@ fn main() {
 				mismatches++
 			}
 		}
-		printf("shifts:  out[999] = %v   mismatches = %d\n", outGpu[999], mismatches)
-		check(mismatches == 0, "shifts")
+		printf("shifts:  out[999] = %v   GPU = VM: %v\n", outVm[999], mismatches == 0)
 	}
 	{
 		yGpu, yVm := new([]real, make([]real, n)), new([]real, make([]real, n))
 		gpu::apply(n, reals(1.3, x, yGpu))
 		onVm(n, reals(1.3, x, yVm))
-		printf("reals:   y[999] = %v   max |GPU - VM| = %v\n", yGpu[999], maxDiffReal(yGpu^, yVm^))
-		check(maxDiffReal(yGpu^, yVm^) < tolerance, "reals")
+		printf("reals:   y[999] = %v   GPU = VM: %v\n", yVm[999], maxDiffReal(yGpu^, yVm^) < tolerance)
 	}
 
 	// Kernels written in place. The same array captured twice is shared
@@ -282,7 +255,6 @@ fn main() {
 			}
 		}
 		printf("inplace: z[999] = %v   errors = %d\n", z[999], errors)
-		check(errors == 0, "inplace")
 	}
 
 	// Items that kernels do not write are kept, even in 'real' arrays, which kernels compute as float
@@ -301,28 +273,17 @@ fn main() {
 			}
 		}
 		printf("partial: y[999] = %v   errors = %d\n", y[999], errors)
-		check(errors == 0, "partial")
 	}
 
-	// Mandelbrot set: the first launch also builds the kernel
+	// Mandelbrot set: rounding only changes the iteration counts near the boundary
 	{
-		const width = 512
+		const width = 256
 		const maxIter = 256
 		const length = width * width
 
 		outGpu, outVm := newArray(length), newArray(length)
-
-		t0 := std::clock()
 		gpu::apply(length, mandel(width, maxIter, outGpu))
-		tFirst := std::clock() - t0
-
-		t0 = std::clock()
-		gpu::apply(length, mandel(width, maxIter, outGpu))
-		tGpu := std::clock() - t0
-
-		t0 = std::clock()
 		onVm(length, mandel(width, maxIter, outVm))
-		tVm := std::clock() - t0
 
 		mismatches := 0
 		for i := 0; i < length; i++ {
@@ -330,14 +291,10 @@ fn main() {
 				mismatches++
 			}
 		}
-
-		printf("mandel:  %d pixels, GPU %.3f s (first launch %.3f s), VM %.3f s, pixels with different iteration counts: %d\n",
-			length, tGpu, tFirst, tVm, mismatches)
-		check(mismatches < length / 100, "mandel")	// Rounding only changes the counts near the boundary
+		printf("mandel:  %d pixels   GPU = VM, except near the boundary: %v\n", length, mismatches < length / 100)
 	}
+}
 
-	if failed > 0 {
-		exit(1, "GPU tests failed")
-	}
-	printf("GPU tests passed\n")
+fn main() {
+	test()
 }

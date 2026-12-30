@@ -349,7 +349,7 @@ Error: Empty string (code -2) from "foo":
     foo: (5)
     fooTest: (11)
     test: (25)
-    main: (82)
+    main: (83)
 9
 
 
@@ -1025,3 +1025,17 @@ Written to stdout
 [[0 -2 0] [0 0 -3] [-4 0 0]] [[0.5 2 3] [6 0.5 3] [4 4 0.5]]
 [[0 -2 -1] [2 0 -0.5] [1 0.5 0]]
 0.785398
+
+
+>>> GPU kernels
+
+sum:     c[999] = 4995   GPU = VM: true
+poly:    y[999] = 97.0888   GPU = VM: true
+misc:    y[1] = 35.6091   GPU = VM: true
+roots:   y[999] = 1000   GPU = VM: true
+ints:    out[999] = 16951   GPU = VM: true
+shifts:  out[999] = -9223368635240674383   GPU = VM: true
+reals:   y[999] = 13.5633   GPU = VM: true
+inplace: z[999] = 1000   errors = 0
+partial: y[999] = 99.9   errors = 0
+mandel:  65536 pixels   GPU = VM, except near the boundary: true

@@ -1,7 +1,10 @@
 // Negative tests: programs that must fail to compile, fail at run time, or compile with warnings, and borderline programs that must not
-// Usage: umka negative.um <Umka executable> [-gpu]
+// Usage: umka negative.um <Umka executable>
 
-import "std.um"
+import (
+    "std.um"
+    "gpu.um"
+)
 
 type Kind = enum {
     compileError
@@ -774,11 +777,9 @@ fn main() {
 }`}
 }
 
-// Errors in GPU kernels, for Umka built with -gpu. Each source declares a kernel k, which runs on n items.
-// Without an OpenCL device, kernels run on the VM, and so do their run-time errors
+// Run-time errors in GPU kernels. Each source declares a kernel k, which runs on n items.
+// Standard Umka, and Umka/OpenCL without an OpenCL device, run kernels on the VM, and so do their run-time errors
 gpuCases := []Case{
-    // Run-time errors
-
     {.runtimeError, "Index 13 is out of range 0...9", `
     a := make([]real32, 10)
     var k: gpu::Kernel = |a| { if i == 3 { a[i] = a[i + 10] } }`},
@@ -910,10 +911,11 @@ gpuCases := []Case{
 
     {.runtimeError, "Pointer is null", `
     var a: ^[]real32
-    var k: gpu::Kernel = |a| { if i == 3 { x := len(a^) } }`},
+    var k: gpu::Kernel = |a| { if i == 3 { x := len(a^) } }`}
+}
 
-    // Untranslatable kernels
-
+// Kernels that cannot be translated to OpenCL C. Umka/OpenCL refuses them at run time, standard Umka runs them on the VM
+untranslatableCases := []Case{
     {.runtimeError, "Function calls are not supported", `
     a := new([]real, make([]real, n))
     var k: gpu::Kernel = |a| { a[i] = twice(i) }`},
@@ -1053,14 +1055,22 @@ fn run(umka: str, c: Case): bool {
 }
 
 fn main() {
-    std::assert(std::argc() == 2 || std::argc() == 3 && std::argv(2) == "-gpu", "Need the Umka executable path, then -gpu for Umka built with -gpu")
+    std::assert(std::argc() == 2, "Need the Umka executable path")
     umka := std::argv(1)
 
-    if std::argc() == 3 {
-        for _, c in gpuCases {
-            c.source = gpuProgram(c.source)
-            cases = append(cases, c)
+    for _, c in gpuCases {
+        c.source = gpuProgram(c.source)
+        cases = append(cases, c)
+    }
+
+    // Only Umka/OpenCL translates kernels
+    translated := gpu::source(fn (i: int) {}) != ""
+    for _, c in untranslatableCases {
+        c.source = gpuProgram(c.source)
+        if !translated {
+            c.kind = .noError
         }
+        cases = append(cases, c)
     }
 
     passed := 0

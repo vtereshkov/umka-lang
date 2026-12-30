@@ -54,6 +54,7 @@ import (
     "fuzz.um"
     "stdlib.um"
     "vecmat.um"
+    "gpukernels.um"
 )
 
 fn main() {
@@ -112,4 +113,5 @@ fn main() {
     printf("\n\n>>> Fuzz\n\n");                     fuzz::test()
     printf("\n\n>>> Standard library\n\n");         stdlib::test()
     printf("\n\n>>> Vectors and matrices\n\n");     vecmat::test()
+    printf("\n\n>>> GPU kernels\n\n");              gpukernels::test()
 }
