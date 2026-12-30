@@ -1088,4 +1088,5 @@ fn main() {
     if passed < len(cases) {
         exit(1, "Negative tests failed")
     }
+    printf("OK\n")
 }

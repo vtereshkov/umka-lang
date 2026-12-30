@@ -1,4 +1,7 @@
-import "gpu.um"
+import (
+	"std.um"
+	"gpu.um"
+)
 
 // Kernels are ordinary closures of type gpu::Kernel = fn (i: int). Their captured variables are the kernel arguments.
 // Arrays the kernels write to are passed as pointers. Standard Umka imports the gpu.um stub from this folder and runs kernels on the VM
@@ -164,6 +167,8 @@ const tolerance = 1e-3	// Kernels compute reals with float, the VM with double
 
 // Each kernel runs on the GPU and on the VM, writing to separate arrays. The VM results are printed, and whether the GPU ones are the same
 fn test*() {
+	fprintf(std::stderr(), "GPU device: %s\n", gpu::device())
+
 	const n = 1000		// Not a multiple of the work-group size
 
 	a := make([]real32, n)
