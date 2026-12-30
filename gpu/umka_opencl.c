@@ -923,7 +923,7 @@ static Value openclDeref(Decompiler *dec, Value ptr, TypeKind type)
     {
         case VAL_LOCAL_PTR:
         {
-            const Alias *alias = openclFindAlias(dec, ptr.offset, type == TYPE_STRUCT ? 1 : openclCSize(type));
+            const Alias *alias = openclFindAlias(dec, ptr.offset, openclIsScalar(type) ? openclCSize(type) : 1);
             if (!alias)
             {
                 if (type == TYPE_STRUCT)
@@ -1652,7 +1652,7 @@ static void openclAssertRange(Decompiler *dec, TypeKind dest, const Type *srcTyp
         return;
     }
 
-    int64_t min, max;
+    int64_t min = 0, max = 0;
     if (openclIsReal(value.type) || !openclIntRange(dest, &min, &max))
         openclRefuse(dec, "Conversion to %s is not supported", typeKindSpelling(dest));
 
